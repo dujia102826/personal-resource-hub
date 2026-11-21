@@ -1,0 +1,20 @@
+import { createContext } from 'react'
+import type { Category, NewCategory, NewResource, Resource } from '../types/resource'
+
+export type DataMode = 'demo' | 'supabase'
+export type DataStatus = 'loading' | 'ready' | 'error'
+
+export interface ResourcesContextValue {
+  mode: DataMode
+  status: DataStatus
+  error: string | null
+  resources: Resource[]
+  categories: Category[]
+  refresh: () => Promise<void>
+  addResource: (input: NewResource) => Promise<Resource>
+  toggleFavorite: (id: string) => Promise<void>
+  createCategory: (input: NewCategory) => Promise<Category>
+  resetDemoData: () => void
+}
+
+export const ResourcesContext = createContext<ResourcesContextValue | null>(null)

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { resourceTypeOptions } from '../config/resourceTypes'
 import { getErrorMessage } from '../services/errors'
 import { splitTags } from '../lib/utils'
-import type { Category, NewResource, ResourceType } from '../types/resource'
+import type { Category, NewResource, Resource, ResourceType } from '../types/resource'
 import Button from './ui/Button'
 import { Field, Input, Select, Textarea } from './ui/Field'
 import Modal from './ui/Modal'
@@ -10,6 +10,8 @@ import Modal from './ui/Modal'
 interface AddResourceDialogProps {
   open: boolean
   categories: Category[]
+  mode?: 'create' | 'edit'
+  initialResource?: Resource
   onClose: () => void
   onSubmit: (resource: NewResource) => Promise<void>
 }
@@ -29,13 +31,19 @@ type FormErrors = Partial<Record<'title' | 'url', string>>
 export default function AddResourceDialog({
   open,
   categories,
+  mode = 'create',
+  initialResource,
   onClose,
   onSubmit,
 }: AddResourceDialogProps) {
-  const [form, setForm] = useState<FormState>(() => createEmptyForm(categories))
+  const isEditing = mode === 'edit'
+  const [form, setForm] = useState<FormState>(() =>
+    createInitialForm(categories, initialResource),
+  )
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -45,6 +53,7 @@ export default function AddResourceDialog({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (submittingRef.current) return
     setSubmitError(null)
 
     const nextErrors: FormErrors = {}
@@ -63,6 +72,7 @@ export default function AddResourceDialog({
       return
     }
 
+    submittingRef.current = true
     setSubmitting(true)
     try {
       await onSubmit({
@@ -77,6 +87,7 @@ export default function AddResourceDialog({
     } catch (submitFailure) {
       setSubmitError(getErrorMessage(submitFailure, '保存资源失败，请稍后重试。'))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -87,15 +98,15 @@ export default function AddResourceDialog({
       onClose={() => {
         if (!submitting) onClose()
       }}
-      title="添加资源"
-      description="保存后会出现在资源列表顶部。"
+      title={isEditing ? '编辑资源' : '添加资源'}
+      description={isEditing ? '修改后立即更新资源列表。' : '保存后会出现在资源列表顶部。'}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={submitting}>
             取消
           </Button>
           <Button type="submit" form="add-resource-form" disabled={submitting}>
-            {submitting ? '保存中…' : '保存资源'}
+            {submitting ? '保存中…' : isEditing ? '保存修改' : '保存资源'}
           </Button>
         </div>
       }
@@ -174,19 +185,35 @@ export default function AddResourceDialog({
             />
           </Field>
 
-          <Field
-            label="标签"
-            htmlFor="resource-tags"
-            hint="用逗号或空格分隔，例如：React 文档 基础"
-            className="sm:col-span-2"
-          >
-            <Input
-              id="resource-tags"
-              value={form.tags}
-              onChange={(event) => update('tags', event.target.value)}
-              placeholder="React, 文档, 基础"
-            />
-          </Field>
+          {isEditing ? (
+            <Field
+              label="标签"
+              htmlFor="resource-tags-readonly"
+              hint="标签暂不支持编辑，保存时会保留原标签。"
+              className="sm:col-span-2"
+            >
+              <Input
+                id="resource-tags-readonly"
+                value={initialResource?.tags.join('、') || '无标签'}
+                disabled
+                className="bg-slate-50 text-slate-500"
+              />
+            </Field>
+          ) : (
+            <Field
+              label="标签"
+              htmlFor="resource-tags"
+              hint="用逗号或空格分隔，例如：React 文档 基础"
+              className="sm:col-span-2"
+            >
+              <Input
+                id="resource-tags"
+                value={form.tags}
+                onChange={(event) => update('tags', event.target.value)}
+                placeholder="React, 文档, 基础"
+              />
+            </Field>
+          )}
 
           <Field label="个人备注" htmlFor="resource-note" className="sm:col-span-2">
             <Textarea
@@ -209,14 +236,17 @@ export default function AddResourceDialog({
   )
 }
 
-function createEmptyForm(categories: Category[]): FormState {
+function createInitialForm(
+  categories: Category[],
+  resource?: Resource,
+): FormState {
   return {
-    title: '',
-    url: '',
-    type: 'article',
-    description: '',
-    categoryId: categories[0]?.id ?? '',
-    tags: '',
-    note: '',
+    title: resource?.title ?? '',
+    url: resource?.url ?? '',
+    type: resource?.type ?? 'article',
+    description: resource?.description ?? '',
+    categoryId: resource ? (resource.categoryId ?? '') : (categories[0]?.id ?? ''),
+    tags: resource?.tags.join(', ') ?? '',
+    note: resource?.note ?? '',
   }
 }

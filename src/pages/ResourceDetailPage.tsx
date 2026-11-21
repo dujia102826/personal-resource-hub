@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, ExternalLink, Star } from 'lucide-react'
+import { ArrowLeft, Clock, ExternalLink, Pencil, Star, Trash2 } from 'lucide-react'
 import TypeBadge from '../components/resources/TypeBadge'
 import Button from '../components/ui/Button'
 import { CATEGORY_ACCENTS } from '../config/categoryAccents'
@@ -9,6 +9,8 @@ interface ResourceDetailPageProps {
   resource: Resource
   category?: Category
   onBack: () => void
+  onEdit: (resource: Resource) => void
+  onDelete: (resource: Resource) => void
   onToggleFavorite: (id: string) => void
 }
 
@@ -16,6 +18,8 @@ export default function ResourceDetailPage({
   resource,
   category,
   onBack,
+  onEdit,
+  onDelete,
   onToggleFavorite,
 }: ResourceDetailPageProps) {
   return (
@@ -123,7 +127,7 @@ export default function ResourceDetailPage({
           </p>
         </section>
 
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <a
             href={resource.url}
             target="_blank"
@@ -133,6 +137,10 @@ export default function ResourceDetailPage({
             <ExternalLink className="size-4" strokeWidth={1.8} />
             打开链接
           </a>
+          <Button variant="secondary" onClick={() => onEdit(resource)}>
+            <Pencil className="size-4" strokeWidth={1.8} />
+            编辑
+          </Button>
           <Button variant="secondary" onClick={() => onToggleFavorite(resource.id)}>
             <Star
               className="size-4"
@@ -140,6 +148,14 @@ export default function ResourceDetailPage({
               strokeWidth={1.8}
             />
             {resource.favorite ? '取消收藏' : '加入收藏'}
+          </Button>
+          <Button
+            variant="secondary"
+            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+            onClick={() => onDelete(resource)}
+          >
+            <Trash2 className="size-4" strokeWidth={1.8} />
+            删除
           </Button>
         </div>
       </article>

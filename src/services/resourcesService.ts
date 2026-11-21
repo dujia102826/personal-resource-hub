@@ -118,7 +118,13 @@ export async function updateResource(
     .select(RESOURCE_SELECT)
     .single()
 
-  if (error) throw toDataServiceError(error, '更新资源失败。')
+  if (error) {
+    if (error.code === 'PGRST116') {
+      throw new DataServiceError('未找到资源，或没有权限更新。', error.code)
+    }
+    throw toDataServiceError(error, '更新资源失败。')
+  }
+  if (!data) throw new DataServiceError('更新资源失败：数据库未返回结果。')
   return mapResource(data as unknown as ResourceWithTags)
 }
 
@@ -147,6 +153,18 @@ export async function setResourceFavorite(id: string, favorite: boolean): Promis
 
 export async function deleteResource(id: string): Promise<void> {
   const client = requireSupabase()
-  const { error } = await client.from('resources').delete().eq('id', id)
-  if (error) throw toDataServiceError(error, '删除资源失败。')
+  const { data, error } = await client
+    .from('resources')
+    .delete()
+    .eq('id', id)
+    .select('id')
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') {
+      throw new DataServiceError('资源不存在，或没有权限删除。', error.code)
+    }
+    throw toDataServiceError(error, '删除资源失败。')
+  }
+  if (!data) throw new DataServiceError('删除资源失败：数据库未返回被删除的行。')
 }

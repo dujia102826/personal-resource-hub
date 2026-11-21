@@ -12,6 +12,8 @@ export interface ResourcesContextValue {
   categories: Category[]
   refresh: () => Promise<void>
   addResource: (input: NewResource) => Promise<Resource>
+  updateResource: (id: string, input: NewResource) => Promise<Resource>
+  deleteResource: (id: string) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
   createCategory: (input: NewCategory) => Promise<Category>
   resetDemoData: () => void

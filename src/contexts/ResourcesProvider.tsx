@@ -8,8 +8,10 @@ import {
 import { getErrorMessage, toDataServiceError } from '../services/errors'
 import {
   createResource as createResourceRecord,
+  deleteResource as deleteResourceRecord,
   listResources,
   setResourceFavorite,
+  updateResource as updateResourceRecord,
 } from '../services/resourcesService'
 import type { Category, NewCategory, NewResource, Resource } from '../types/resource'
 import {
@@ -96,6 +98,49 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
     [mode],
   )
 
+  const updateResource = useCallback(
+    async (id: string, input: NewResource) => {
+      if (mode === 'demo') {
+        const target = resources.find((resource) => resource.id === id)
+        if (!target) throw new Error('资源不存在。')
+
+        const updated: Resource = {
+          ...target,
+          title: input.title,
+          url: input.url,
+          type: input.type,
+          description: input.description,
+          categoryId: input.categoryId,
+          note: input.note,
+        }
+        setResources((prev) =>
+          prev.map((resource) => (resource.id === id ? updated : resource)),
+        )
+        return updated
+      }
+
+      const updated = await updateResourceRecord(id, input)
+      setResources((prev) =>
+        prev.map((resource) => (resource.id === id ? updated : resource)),
+      )
+      return updated
+    },
+    [mode, resources],
+  )
+
+  const deleteResource = useCallback(
+    async (id: string) => {
+      if (mode === 'demo') {
+        setResources((prev) => prev.filter((resource) => resource.id !== id))
+        return
+      }
+
+      await deleteResourceRecord(id)
+      setResources((prev) => prev.filter((resource) => resource.id !== id))
+    },
+    [mode],
+  )
+
   const toggleFavorite = useCallback(
     async (id: string) => {
       if (favoritePending.current.has(id)) return
@@ -172,6 +217,8 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       categories,
       refresh: load,
       addResource,
+      updateResource,
+      deleteResource,
       toggleFavorite,
       createCategory,
       resetDemoData,
@@ -184,6 +231,8 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       categories,
       load,
       addResource,
+      updateResource,
+      deleteResource,
       toggleFavorite,
       createCategory,
       resetDemoData,

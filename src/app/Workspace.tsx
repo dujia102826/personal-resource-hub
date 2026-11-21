@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import AddResourceDialog from '../components/AddResourceDialog'
 import CategoryDialog from '../components/CategoryDialog'
 import AppShell from '../components/layout/AppShell'
 import Button from '../components/ui/Button'
 import ErrorState from '../components/ui/ErrorState'
 import LoadingState from '../components/ui/LoadingState'
+import Modal from '../components/ui/Modal'
 import Toast from '../components/ui/Toast'
 import { useAuth } from '../hooks/useAuth'
 import { useResources } from '../hooks/useResources'
@@ -16,7 +17,7 @@ import ResourceDetailPage from '../pages/ResourceDetailPage'
 import ResourcesPage from '../pages/ResourcesPage'
 import SettingsPage from '../pages/SettingsPage'
 import type { PageId, Route } from '../types/navigation'
-import type { NewCategory, NewResource } from '../types/resource'
+import type { NewCategory, NewResource, Resource } from '../types/resource'
 
 interface ToastState {
   message: string
@@ -32,6 +33,8 @@ export default function Workspace() {
     categories,
     refresh,
     addResource,
+    updateResource,
+    deleteResource,
     toggleFavorite,
     createCategory,
     resetDemoData,
@@ -41,6 +44,11 @@ export default function Workspace() {
   const [route, setRoute] = useState<Route>({ page: 'dashboard' })
   const [returnTo, setReturnTo] = useState<Route>({ page: 'resources' })
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingResource, setEditingResource] = useState<Resource | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Resource | null>(null)
+  const [deletePending, setDeletePending] = useState(false)
+  const deletePendingRef = useRef(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
   const [toast, setToast] = useState<ToastState | null>(null)
 
@@ -77,6 +85,40 @@ export default function Workspace() {
     const created = await addResource(input)
     setDialogOpen(false)
     showToast(`已添加「${created.title}」`)
+  }
+
+  const handleUpdate = async (input: NewResource) => {
+    if (!editingResource) return
+
+    const updated = await updateResource(editingResource.id, input)
+    setEditingResource(null)
+    showToast(`已更新「${updated.title}」`)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deletePendingRef.current) return
+
+    deletePendingRef.current = true
+    setDeletePending(true)
+    setDeleteError(null)
+    try {
+      const deletedTitle = deleteTarget.title
+      await deleteResource(deleteTarget.id)
+      setDeleteTarget(null)
+      setRoute({ page: 'resources' })
+      showToast(`已删除「${deletedTitle}」`)
+    } catch (deleteFailure) {
+      setDeleteError(getErrorMessage(deleteFailure, '删除资源失败，请稍后重试。'))
+    } finally {
+      deletePendingRef.current = false
+      setDeletePending(false)
+    }
+  }
+
+  const closeDeleteDialog = () => {
+    if (deletePendingRef.current) return
+    setDeleteTarget(null)
+    setDeleteError(null)
   }
 
   const handleCreateCategory = async (input: NewCategory) => {
@@ -181,6 +223,11 @@ export default function Workspace() {
             resource={resource}
             category={categories.find((category) => category.id === resource.categoryId)}
             onBack={closeDetail}
+            onEdit={setEditingResource}
+            onDelete={(target) => {
+              setDeleteError(null)
+              setDeleteTarget(target)
+            }}
             onToggleFavorite={(id) => void handleToggleFavorite(id)}
           />
         ) : (
@@ -209,13 +256,54 @@ export default function Workspace() {
         {content}
       </AppShell>
 
-      {dialogOpen && (
+      {(dialogOpen || editingResource) && (
         <AddResourceDialog
+          key={editingResource?.id ?? 'create'}
           open
           categories={categories}
-          onClose={() => setDialogOpen(false)}
-          onSubmit={handleCreate}
+          mode={editingResource ? 'edit' : 'create'}
+          initialResource={editingResource ?? undefined}
+          onClose={() => {
+            setDialogOpen(false)
+            setEditingResource(null)
+          }}
+          onSubmit={editingResource ? handleUpdate : handleCreate}
         />
+      )}
+
+      {deleteTarget && (
+        <Modal
+          open
+          title="删除资源"
+          description="删除后无法恢复，请确认。"
+          onClose={closeDeleteDialog}
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="secondary" onClick={closeDeleteDialog} disabled={deletePending}>
+                取消
+              </Button>
+              <Button
+                className="bg-rose-600 hover:bg-rose-700"
+                onClick={() => void handleConfirmDelete()}
+                disabled={deletePending}
+              >
+                {deletePending ? '删除中…' : '确认删除'}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm leading-6 text-slate-700">
+            确定删除「<span className="font-medium">{deleteTarget.title}</span>」吗？
+          </p>
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            关联的标签关系和附件元数据会一并删除；标签本身会保留。
+          </p>
+          {deleteError && (
+            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+              {deleteError}
+            </p>
+          )}
+        </Modal>
       )}
 
       {categoryDialogOpen && (

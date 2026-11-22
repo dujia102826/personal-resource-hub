@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:db": "node supabase/tests/create_resource_tags.test.mjs && node supabase/tests/resource_management.test.mjs"
+    "test:db": "node supabase/tests/create_resource_tags.test.mjs && node supabase/tests/resource_management.test.mjs && node supabase/tests/category_management.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

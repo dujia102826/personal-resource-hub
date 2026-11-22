@@ -17,7 +17,7 @@ import ResourceDetailPage from '../pages/ResourceDetailPage'
 import ResourcesPage from '../pages/ResourcesPage'
 import SettingsPage from '../pages/SettingsPage'
 import type { PageId, Route } from '../types/navigation'
-import type { NewCategory, NewResource, Resource } from '../types/resource'
+import type { Category, NewCategory, NewResource, Resource } from '../types/resource'
 
 interface ToastState {
   message: string
@@ -35,6 +35,8 @@ export default function Workspace() {
     addResource,
     updateResource,
     deleteResource,
+    updateCategory,
+    deleteCategory,
     toggleFavorite,
     createCategory,
     resetDemoData,
@@ -50,6 +52,11 @@ export default function Workspace() {
   const deletePendingRef = useRef(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
+  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<Category | null>(null)
+  const [deleteCategoryPending, setDeleteCategoryPending] = useState(false)
+  const [deleteCategoryError, setDeleteCategoryError] = useState<string | null>(null)
+  const deleteCategoryPendingRef = useRef(false)
   const [toast, setToast] = useState<ToastState | null>(null)
 
   const currentPage: PageId = route.page === 'detail' ? 'resources' : route.page
@@ -127,6 +134,45 @@ export default function Workspace() {
     showToast(`已创建分类「${created.name}」`)
   }
 
+  const handleUpdateCategory = async (input: NewCategory) => {
+    if (!editingCategory) return
+
+    const updated = await updateCategory(editingCategory.id, input)
+    setEditingCategory(null)
+    showToast(`已更新分类「${updated.name}」`)
+  }
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!deleteCategoryTarget || deleteCategoryPendingRef.current) return
+
+    deleteCategoryPendingRef.current = true
+    setDeleteCategoryPending(true)
+    setDeleteCategoryError(null)
+    try {
+      const deletedName = deleteCategoryTarget.name
+      const deletedId = deleteCategoryTarget.id
+      await deleteCategory(deletedId)
+      if (route.page === 'resources' && route.categoryId === deletedId) {
+        setRoute({ page: 'resources' })
+      }
+      setDeleteCategoryTarget(null)
+      showToast(`已删除分类「${deletedName}」`)
+    } catch (deleteFailure) {
+      setDeleteCategoryError(
+        getErrorMessage(deleteFailure, '删除分类失败，请稍后重试。'),
+      )
+    } finally {
+      deleteCategoryPendingRef.current = false
+      setDeleteCategoryPending(false)
+    }
+  }
+
+  const closeDeleteCategoryDialog = () => {
+    if (deleteCategoryPendingRef.current) return
+    setDeleteCategoryTarget(null)
+    setDeleteCategoryError(null)
+  }
+
   const handleToggleFavorite = async (id: string) => {
     try {
       await toggleFavorite(id)
@@ -185,6 +231,11 @@ export default function Workspace() {
             resources={resources}
             onOpenCategory={(categoryId) => setRoute({ page: 'resources', categoryId })}
             onNewCategory={() => setCategoryDialogOpen(true)}
+            onEditCategory={setEditingCategory}
+            onDeleteCategory={(target) => {
+              setDeleteCategoryError(null)
+              setDeleteCategoryTarget(target)
+            }}
           />
         )
         break
@@ -306,12 +357,62 @@ export default function Workspace() {
         </Modal>
       )}
 
-      {categoryDialogOpen && (
+      {(categoryDialogOpen || editingCategory) && (
         <CategoryDialog
+          key={editingCategory?.id ?? 'create'}
           open
-          onClose={() => setCategoryDialogOpen(false)}
-          onSubmit={handleCreateCategory}
+          mode={editingCategory ? 'edit' : 'create'}
+          initialCategory={editingCategory ?? undefined}
+          onClose={() => {
+            setCategoryDialogOpen(false)
+            setEditingCategory(null)
+          }}
+          onSubmit={editingCategory ? handleUpdateCategory : handleCreateCategory}
         />
+      )}
+
+      {deleteCategoryTarget && (
+        <Modal
+          open
+          title="删除分类"
+          description="删除后无法恢复，请确认。"
+          onClose={closeDeleteCategoryDialog}
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={closeDeleteCategoryDialog}
+                disabled={deleteCategoryPending}
+              >
+                取消
+              </Button>
+              <Button
+                className="bg-rose-600 hover:bg-rose-700"
+                onClick={() => void handleConfirmDeleteCategory()}
+                disabled={deleteCategoryPending}
+              >
+                {deleteCategoryPending ? '删除中…' : '确认删除'}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm leading-6 text-slate-700">
+            确定删除「<span className="font-medium">{deleteCategoryTarget.name}</span>」吗？
+          </p>
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            当前有{' '}
+            {resources.filter((resource) => resource.categoryId === deleteCategoryTarget.id).length}{' '}
+            条资源使用这个分类。
+          </p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            删除分类不会删除这些资源，它们会保留并变为未分类。
+          </p>
+          {deleteCategoryError && (
+            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+              {deleteCategoryError}
+            </p>
+          )}
+        </Modal>
       )}
 
       {toast && <Toast message={toast.message} tone={toast.tone} />}

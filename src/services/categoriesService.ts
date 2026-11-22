@@ -1,7 +1,7 @@
 import { requireSupabase } from '../lib/supabase'
 import type { CategoryRow } from '../types/database'
 import { isCategoryAccent, type Category, type NewCategory } from '../types/resource'
-import { toDataServiceError } from './errors'
+import { DataServiceError, toDataServiceError } from './errors'
 
 function mapCategory(row: CategoryRow): Category {
   return {
@@ -57,12 +57,30 @@ export async function updateCategory(
     .select('id, name, description, accent, created_at')
     .single()
 
-  if (error) throw toDataServiceError(error, '更新分类失败。')
+  if (error) {
+    if (error.code === 'PGRST116') {
+      throw new DataServiceError('分类不存在，或没有权限编辑。', error.code)
+    }
+    throw toDataServiceError(error, '更新分类失败。')
+  }
+  if (!data) throw new DataServiceError('更新分类失败：数据库未返回结果。')
   return mapCategory(data as CategoryRow)
 }
 
 export async function deleteCategory(id: string): Promise<void> {
   const client = requireSupabase()
-  const { error } = await client.from('categories').delete().eq('id', id)
-  if (error) throw toDataServiceError(error, '删除分类失败。')
+  const { data, error } = await client
+    .from('categories')
+    .delete()
+    .eq('id', id)
+    .select('id')
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') {
+      throw new DataServiceError('分类不存在，或没有权限删除。', error.code)
+    }
+    throw toDataServiceError(error, '删除分类失败。')
+  }
+  if (!data) throw new DataServiceError('删除分类失败：数据库未返回被删除的行。')
 }

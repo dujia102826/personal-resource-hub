@@ -3,7 +3,9 @@ import { categories as demoCategories } from '../data/categories'
 import { initialResources } from '../data/resources'
 import {
   createCategory as createCategoryRecord,
+  deleteCategory as deleteCategoryRecord,
   listCategories,
+  updateCategory as updateCategoryRecord,
 } from '../services/categoriesService'
 import { getErrorMessage, toDataServiceError } from '../services/errors'
 import {
@@ -183,9 +185,14 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
   const createCategory = useCallback(
     async (input: NewCategory) => {
       if (mode === 'demo') {
+        const name = input.name.trim()
+        if (categories.some((category) => category.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error('已存在同名分类，请换一个名称。')
+        }
+
         const category: Category = {
           id: createId(),
-          name: input.name.trim(),
+          name,
           description: input.description.trim(),
           accent: input.accent,
         }
@@ -196,6 +203,66 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       const created = await createCategoryRecord(input)
       setCategories((prev) => [...prev, created])
       return created
+    },
+    [mode, categories],
+  )
+
+  const updateCategory = useCallback(
+    async (id: string, input: NewCategory) => {
+      if (mode === 'demo') {
+        const target = categories.find((category) => category.id === id)
+        if (!target) throw new Error('分类不存在。')
+
+        const name = input.name.trim()
+        if (
+          categories.some(
+            (category) =>
+              category.id !== id && category.name.toLowerCase() === name.toLowerCase(),
+          )
+        ) {
+          throw new Error('已存在同名分类，请换一个名称。')
+        }
+
+        const updated: Category = {
+          ...target,
+          name,
+          description: input.description.trim(),
+          accent: input.accent,
+        }
+        setCategories((prev) =>
+          prev.map((category) => (category.id === id ? updated : category)),
+        )
+        return updated
+      }
+
+      const updated = await updateCategoryRecord(id, input)
+      setCategories((prev) =>
+        prev.map((category) => (category.id === id ? updated : category)),
+      )
+      return updated
+    },
+    [mode, categories],
+  )
+
+  const deleteCategory = useCallback(
+    async (id: string) => {
+      if (mode === 'demo') {
+        setCategories((prev) => prev.filter((category) => category.id !== id))
+        setResources((prev) =>
+          prev.map((resource) =>
+            resource.categoryId === id ? { ...resource, categoryId: null } : resource,
+          ),
+        )
+        return
+      }
+
+      await deleteCategoryRecord(id)
+      setCategories((prev) => prev.filter((category) => category.id !== id))
+      setResources((prev) =>
+        prev.map((resource) =>
+          resource.categoryId === id ? { ...resource, categoryId: null } : resource,
+        ),
+      )
     },
     [mode],
   )
@@ -221,6 +288,8 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       deleteResource,
       toggleFavorite,
       createCategory,
+      updateCategory,
+      deleteCategory,
       resetDemoData,
     }),
     [
@@ -235,6 +304,8 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       deleteResource,
       toggleFavorite,
       createCategory,
+      updateCategory,
+      deleteCategory,
       resetDemoData,
     ],
   )

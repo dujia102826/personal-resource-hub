@@ -102,7 +102,7 @@
 2. B1 **成功**、出现其它错误码、或状态不符 → **一律停止，不自动执行 B2**；记 DEVIATION 交审查，不得事先制造依赖去"修好"它。
 3. B2 仍由 `postgres` 执行 `REVOKE … CASCADE`，之后按**来源逐项**验证原始授权与依赖授权均已消失（A2：`grantor = pg_get_userbyid(10)` 与 `grantor = prh_migrator` 各自 0 行）。
 
-**同步范围**：`scenarios/03-cleanup.mjs`（身份、步骤 B1/B1b、断言 A0/A0b/A2、停止策略）、`scenarios/README.md` §1 / §3 / §6.1、`runner.mjs` 的 S03 `executor`/`goal`/`deviation`。**不改**任何 Migration、rollback SQL。
+**同步范围**：`scenarios/03-cleanup.mjs`（身份、步骤 B1/B1b、断言 A0/A0b/A2、停止策略）、`runner.mjs` 的 S03 `executor`/`goal`/`deviation`、本文件 §1.6。**不改**任何 Migration、rollback SQL。
 
 ### 1.7 R5a 按原始 grantor 回收 + R7 直授 ACL 扫描（2026-11-25，S04 D6 根因修复）
 

@@ -18,7 +18,7 @@ name: db-verification
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, ci/p8-p9-verification]
   pull_request:
   workflow_dispatch:
     inputs:

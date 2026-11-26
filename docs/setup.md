@@ -41,7 +41,7 @@ npm run dev -- --host
 ## 连接 Supabase
 
 1. 创建 Supabase 项目，拿到 Project URL 与 anon public key。
-2. 按 [`../supabase/README.md`](../supabase/README.md) 执行三份 Migration，并开启邮箱密码登录。
+2. 按 [`../supabase/README.md`](../supabase/README.md) 依次执行 `supabase/migrations/` 下的五份 Migration（`0001`–`0005`），并开启邮箱密码登录；`0005` 需要 CREATEROLE 权限，其收尾清理与回滚需要 superuser，见 [`../supabase/DEPLOYMENT_NOTES.md`](../supabase/DEPLOYMENT_NOTES.md)。
 3. 复制环境变量模板并填写：
 
 ```bash

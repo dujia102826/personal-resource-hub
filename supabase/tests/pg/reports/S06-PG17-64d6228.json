@@ -1,0 +1,373 @@
+{
+  "environment": "PostgreSQL 17",
+  "tested_commit_sha": "64d62287326b74f2ddcb474fcceff0baaef129b3",
+  "clean_checkout": {
+    "path": "C:\\Windows\\Temp\\prh\\p10\\verify",
+    "head": "64d62287326b74f2ddcb474fcceff0baaef129b3",
+    "porcelain_empty": true,
+    "patch": {
+      "sha256": "289e93cb13879e0d231df0ba23a310507a30c71aa7c0aeef7baa12cd8cab676c",
+      "files": 10,
+      "present": 10
+    }
+  },
+  "db_version": {
+    "server_version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+    "server_version_num": "170012"
+  },
+  "cluster": {
+    "name": "prhs06",
+    "port": 55517,
+    "data_directory": "/var/lib/postgresql/17/prhs06",
+    "marker": "/var/lib/postgresql/17/prhs06/PRH_S06_s06-20261126t01",
+    "run_id": "s06-20261126t01"
+  },
+  "database": "prh_pgtest_s06",
+  "started_at": "2026-11-26T08:35:41.613Z",
+  "finished_at": "2026-11-26T08:35:51.391Z",
+  "gates": [
+    {
+      "id": "G1",
+      "result": "PASS",
+      "port": "55517",
+      "data_directory": "/var/lib/postgresql/17/prhs06",
+      "server_version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "server_version_num": "170012",
+      "major_matches": "true（期望 17）",
+      "database": "postgres",
+      "marker": "s06-20261126t01",
+      "identity_verified": true
+    },
+    {
+      "id": "G2",
+      "result": "PASS",
+      "port": "55517",
+      "data_directory": "/var/lib/postgresql/17/prhs06",
+      "server_version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "server_version_num": "170012",
+      "major_matches": "true（期望 17）",
+      "database": "prh_pgtest_s06",
+      "marker": "s06-20261126t01",
+      "identity_verified": true
+    },
+    {
+      "id": "G3",
+      "result": "PASS",
+      "port": "55517",
+      "data_directory": "/var/lib/postgresql/17/prhs06",
+      "server_version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "server_version_num": "170012",
+      "major_matches": "true（期望 17）",
+      "database": "prh_pgtest_s06",
+      "marker": "s06-20261126t01",
+      "identity_verified": true
+    },
+    {
+      "id": "G4-before-drop",
+      "result": "PASS",
+      "port": "55517",
+      "data_directory": "/var/lib/postgresql/17/prhs06",
+      "server_version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "server_version_num": "170012",
+      "major_matches": "true（期望 17）",
+      "database": "prh_pgtest_s06",
+      "marker": "s06-20261126t01",
+      "identity_verified": true
+    }
+  ],
+  "env_selfcheck": {
+    "bootstrap_pre": "exit 0",
+    "migrations": "0001–0005 全部 exit 0（以 prh_migrator TCP/SCRAM 执行）",
+    "bootstrap_post": "exit 0（§6.4 mid 交叉验证通过）",
+    "verify_security": "48 条断言全部通过"
+  },
+  "assertions": [
+    {
+      "id": "R0",
+      "name": "前置全部成立（含 0005 应用态）",
+      "step": "E0",
+      "identity": "O",
+      "result": "PASS",
+      "observed": "{\"reverted_null\":\"true\",\"fn_owner\":\"prh_resource_writer|true|search_path=\\\"\\\"\",\"policies_total\":\"21\",\"policies_writer\":\"7\",\"writer_usage\":\"true\",\"writer_update\":\"false\",\"writer_col_request\":\"true\",\"auth_req_ins\":\"false\",\"auth_user_ins\":\"true\",\"authenticator_flags\":\"true|false|false|false\",\"idem_index\":\"1\",\"prefix_rows\":\"0\"}"
+    },
+    {
+      "id": "R0b",
+      "name": "fixture 用户与 profile 就绪",
+      "step": "E1",
+      "identity": "O",
+      "result": "PASS",
+      "observed": "[users=2|profiles=2] exit=0 errcode=-"
+    },
+    {
+      "id": "R0c",
+      "name": "NOINHERIT 闸门：未 SET ROLE 的 authenticator 无应用权限",
+      "step": "E2",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "count→42501 / auth.uid→42501"
+    },
+    {
+      "id": "R0d",
+      "name": "身份路径自证：session_user / current_user / auth.uid() 三者分离",
+      "step": "E3",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "authenticator|authenticated|a0000000-0000-4000-8000-000000000001"
+    },
+    {
+      "id": "R1a",
+      "name": "S06-01 A 创建成功且归属正确",
+      "step": "E4",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "id=601eea60-485e-4e62-af69-d430b88a835e payload.user_id=a0000000-0000-4000-8000-000000000001 读回user_id=a0000000-0000-4000-8000-000000000001 rpc_exit=0"
+    },
+    {
+      "id": "R1b",
+      "name": "S06-01 A 能按 id 读到自己的资源",
+      "step": "E4",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "a0000000-0000-4000-8000-000000000001|s06-s06-20261126t01 A 资源"
+    },
+    {
+      "id": "R1c",
+      "name": "S06-01 A 侧只看到自己的资源",
+      "step": "E5",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "count=1"
+    },
+    {
+      "id": "R2a",
+      "name": "S06-02 B 按 A 的资源 id 查询为 0 行（不是报错）",
+      "step": "E5",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "rows=0"
+    },
+    {
+      "id": "R2b",
+      "name": "S06-02 B 侧整体不可见",
+      "step": "E5",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "count=0"
+    },
+    {
+      "id": "R3a",
+      "name": "S06-03 B 更新 A 的资源影响 0 行",
+      "step": "E6",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "UPDATE 0 errcode=-"
+    },
+    {
+      "id": "R3b",
+      "name": "S06-03 B 删除 A 的资源影响 0 行",
+      "step": "E6",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "DELETE 0 errcode=-"
+    },
+    {
+      "id": "R3c",
+      "name": "S06-03 A 原资源未被改动",
+      "step": "E7",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "s06-s06-20261126t01 A 资源|note"
+    },
+    {
+      "id": "R4a",
+      "name": "S06-04 双向不可见（A 看不到 B、B 看不到 A）",
+      "step": "E9",
+      "identity": "A/B",
+      "result": "PASS",
+      "observed": "A.resources=1 B.resources=1"
+    },
+    {
+      "id": "R4b",
+      "name": "S06-04 分类与标签同样隔离",
+      "step": "E9",
+      "identity": "A/B",
+      "result": "PASS",
+      "observed": "A.cat=1 A.rt=2 B.cat=1 B.rt=2"
+    },
+    {
+      "id": "R4c",
+      "name": "S06-04 跨用户关联与跨用户分类引用被拒且无残留",
+      "step": "E10",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "link→42501 rpc→42501 count=1"
+    },
+    {
+      "id": "R4d",
+      "name": "S06-04 同名标签按用户共存",
+      "step": "E8",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "payload.user_id=a0000000-0000-4000-8000-000000000002 读回=a0000000-0000-4000-8000-000000000002 shared=[\"s06-s06-20261126t01-shared|a0000000-0000-4000-8000-000000000002\"]"
+    },
+    {
+      "id": "R4e",
+      "name": "S06-04 profiles 也互相不可见",
+      "step": "E9",
+      "identity": "A/B",
+      "result": "PASS",
+      "observed": "A.profiles=1 B.profiles=1"
+    },
+    {
+      "id": "R5a",
+      "name": "S06-05 直接写别人的 user_id 被 RLS 拒绝",
+      "step": "E11",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "errcode=42501 "
+    },
+    {
+      "id": "R5b",
+      "name": "S06-05 客户端直接写幂等字段被 ACL 或触发器拒绝",
+      "step": "E11",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "errcode=42501 拦截层=列级/表级 ACL（permission denied，0005 应用态）"
+    },
+    {
+      "id": "R5c",
+      "name": "S06-05 伪造尝试没有改变任何可见计数",
+      "step": "E11",
+      "identity": "A/B",
+      "result": "PASS",
+      "observed": "A=1 B=1"
+    },
+    {
+      "id": "R5d",
+      "name": "S06-05 RPC 无 user_id 入参，返回主体 = 可信 auth.uid()",
+      "step": "E12",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "payload.user_id=a0000000-0000-4000-8000-000000000002 读回=a0000000-0000-4000-8000-000000000002 =auth.uid()=true id≠RA=true guc=<empty>"
+    },
+    {
+      "id": "R6a",
+      "name": "S06-06 同用户同 key 同 payload 幂等",
+      "step": "E13",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "id同=true resources=1 resource_tags=2"
+    },
+    {
+      "id": "R6b",
+      "name": "S06-06 同 key 不同 payload → PT409",
+      "step": "E14",
+      "identity": "A",
+      "result": "PASS",
+      "observed": "errcode=PT409 CONTEXT:  PL/pgSQL function public.create_resource_v2(text,text,text,text,text,uuid,text[],uuid) line 111 at RAISE"
+    },
+    {
+      "id": "R6c",
+      "name": "S06-06 跨用户同 key 互相独立",
+      "step": "E15",
+      "identity": "B",
+      "result": "PASS",
+      "observed": "B行数=2 同key=1"
+    },
+    {
+      "id": "R6d",
+      "name": "S06-06 指纹由服务端写入且可区分 payload",
+      "step": "E15",
+      "identity": "A/B",
+      "result": "PASS",
+      "observed": "A.fp=46f51ae3d37e… B=2 互异=true"
+    },
+    {
+      "id": "R7a",
+      "name": "清理按用户界限执行",
+      "step": "E16/E17",
+      "identity": "A/B",
+      "result": "PASS",
+      "observed": "A:DELETE 1,DELETE 1,DELETE 2→0|0|0|0 ; B:DELETE 2,DELETE 1,DELETE 2→0|0|0|0"
+    },
+    {
+      "id": "R7b",
+      "name": "收尾零残留",
+      "step": "E18",
+      "identity": "O",
+      "result": "PASS",
+      "observed": "resources=0|tags=0|resource_tags=0|categories=0 全局=0|0|0|0|2"
+    },
+    {
+      "id": "R7c",
+      "name": "场景不改变 0005 状态",
+      "step": "E18",
+      "identity": "O",
+      "result": "PASS",
+      "observed": "fn=prh_resource_writer|def=true|cfg=search_path=\"\"|reverted=null"
+    }
+  ],
+  "counts": {
+    "total": 28,
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0
+  },
+  "residue": {
+    "rows": [
+      {
+        "table": "resources",
+        "prefix": "0",
+        "global": "0",
+        "baseline": "0"
+      },
+      {
+        "table": "tags",
+        "prefix": "0",
+        "global": "0",
+        "baseline": "0"
+      },
+      {
+        "table": "categories",
+        "prefix": "0",
+        "global": "0",
+        "baseline": "0"
+      },
+      {
+        "table": "resource_tags",
+        "prefix": "0",
+        "global": "0",
+        "baseline": "0"
+      },
+      {
+        "table": "profiles",
+        "prefix": "n/a（fixture 保留）",
+        "global": "2",
+        "baseline": "2（fixture）"
+      }
+    ]
+  },
+  "state_after": {
+    "summary": "fn=prh_resource_writer|def=true|cfg=search_path=\"\"|reverted=null"
+  },
+  "session_proof": [
+    {
+      "session": "A",
+      "session_user": "authenticator",
+      "current_user": "authenticated",
+      "uid": "a0000000-0000-4000-8000-000000000001"
+    },
+    {
+      "session": "B",
+      "session_user": "authenticator",
+      "current_user": "authenticated",
+      "uid": "a0000000-0000-4000-8000-000000000002"
+    }
+  ],
+  "lifecycle_ending": "PASS_CLEANED",
+  "teardown": {
+    "identity_verified": "true",
+    "drop_result": "exit 0（已删除）",
+    "cluster_after": "不存在：prhs06"
+  }
+}

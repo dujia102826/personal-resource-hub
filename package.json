@@ -8,7 +8,12 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:db": "node supabase/tests/create_resource_tags.test.mjs && node supabase/tests/resource_management.test.mjs && node supabase/tests/category_management.test.mjs"
+    "test:db": "node supabase/tests/create_resource_tags.test.mjs && node supabase/tests/resource_management.test.mjs && node supabase/tests/category_management.test.mjs && node supabase/tests/tag_management.test.mjs && node supabase/tests/create_resource_v2.test.mjs && node supabase/tests/rollback.test.mjs",
+    "test:unit": "node supabase/tests/error_classification.test.mjs && node supabase/tests/pending_create_storage.test.mjs && node supabase/tests/request_id.test.mjs && node supabase/tests/created_resource_payload.test.mjs && node supabase/tests/dual_user_spec.test.mjs",
+    "test:db:all": "npm run test:db && node supabase/tests/resource_writer_roles.test.mjs && node supabase/tests/resource_writer_acl.test.mjs && node supabase/tests/create_resource_v2_definer.test.mjs && node supabase/tests/idempotency_contract.test.mjs && node supabase/tests/legacy_compat.test.mjs && node supabase/tests/rollback_0005.test.mjs && node supabase/tests/rollback_grantor_semantics.test.mjs && node supabase/tests/replay_accounting_negative.test.mjs",
+    "test:pg": "node supabase/tests/pg/runner.mjs",
+    "test:pg:guard": "node supabase/tests/pg/lib/guard.test.mjs",
+    "test:verify-sql": "node supabase/tests/verify_security_sql.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -23,6 +28,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "jiti": "^2.7.0",
     "oxlint": "^1.90.0",
     "supabase": "^3.2.0",
     "tailwindcss": "^4.3.5",

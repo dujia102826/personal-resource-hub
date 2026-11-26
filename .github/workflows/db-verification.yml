@@ -1,0 +1,319 @@
+# P9 · 数据库验证 CI
+#
+# 证据分层（互不替代，summary 中逐层标注）：
+#   static    : 静态检查 —— oxlint + verify_security.sql 自身的断言逻辑自检（不连库）
+#   unit      : L0 单元测试（node --test 风格的纯函数/契约测试，无数据库）
+#   guard     : PGlite 安全闸门（拦截越权 SQL 片段，L1 前置）
+#   pglite    : L1 PGlite 集成测试（进程内 WASM Postgres，非真实 PG）
+#   plan-only : 只打印分层与场景计划，0 连接 0 子进程（workflow_dispatch 可选）
+#   pg-real   : L3 真实 PostgreSQL 16 / 17 矩阵（bootstrap → 0001–0005 → verify_security.sql）
+#
+# 硬规则：
+#   * 任何一步失败即 job 失败（不使用 continue-on-error，不重试掩盖）。
+#   * 不使用 secrets；只使用 CI 容器内一次性口令（不是真实凭据）。
+#   * 不连接任何生产 / 托管数据库；pg-real 只连 job 内 service 容器 127.0.0.1。
+#   * permissions 最小化（contents: read），不使用 pull_request_target。
+
+name: db-verification
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      plan_only:
+        description: '只跑 plan-only 与静态检查（跳过 PGlite 与真实 PG）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  # CI 专用一次性口令：只存在于 job 内的临时容器，不是仓库凭据，也不出网。
+  CI_SUPERUSER_PASSWORD: ci-ephemeral-superuser
+  CI_MIGRATOR_PASSWORD: ci-ephemeral-migrator
+  CI_DB: prh_pgtest_ci
+
+jobs:
+  # ---------------------------------------------------------------- static ----
+  static:
+    name: static (lint + 断言脚本自检)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: 安装依赖（npm ci，锁定 package-lock）
+        run: npm ci --no-audit --no-fund
+      - name: oxlint
+        run: npm run lint
+      - name: verify_security.sql 断言逻辑自检（不连库）
+        run: npm run test:verify-sql
+      - name: 记录 static 证据
+        run: |
+          {
+            echo "### static（静态检查）"
+            echo "- oxlint: exit 0"
+            echo "- verify_security.sql 自检: exit 0（断言头连续性 / 只读性 / 凭据扫描 / 变异探针）"
+            echo "- 本层不证明任何数据库行为"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------ unit ----
+  unit:
+    name: unit (L0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: L0 单元测试
+        run: npm run test:unit
+      - name: 记录 unit 证据
+        run: |
+          {
+            echo "### unit（L0，无数据库）"
+            echo "- npm run test:unit: exit 0"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ----------------------------------------------------------------- guard ----
+  guard:
+    name: guard (PGlite 闸门)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ !inputs.plan_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: guard 测试
+        run: npm run test:pg:guard
+      - name: 记录 guard 证据
+        run: |
+          {
+            echo "### guard（PGlite 安全闸门）"
+            echo "- npm run test:pg:guard: exit 0"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------- pglite ----
+  pglite:
+    name: pglite (L1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: ${{ !inputs.plan_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: L1 PGlite 集成测试
+        run: npm run test:db
+      - name: 记录 pglite 证据
+        run: |
+          {
+            echo "### pglite（L1）"
+            echo "- npm run test:db: exit 0"
+            echo "- 注意：PGlite 是进程内 WASM Postgres，**不**代表真实 PG 的 ACL/角色语义"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # -------------------------------------------------------------- plan-only ----
+  plan-only:
+    name: plan-only (0 连接)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: 打印分层与场景计划（不连接任何数据库）
+        run: npm run test:pg -- --plan
+      - name: 记录 plan-only 证据
+        run: |
+          {
+            echo "### plan-only"
+            echo "- npm run test:pg -- --plan: exit 0（connections=0 subprocesses=0 statements=0）"
+            echo "- 只证明计划可生成，不证明任何执行结果"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # --------------------------------------------------------------- pg-real ----
+  pg-real:
+    name: real PG ${{ matrix.pg }} (L3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: ${{ !inputs.plan_only }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['16', '17']
+    services:
+      postgres:
+        image: postgres:${{ matrix.pg }}
+        env:
+          POSTGRES_PASSWORD: ci-ephemeral-superuser
+          POSTGRES_DB: prh_pgtest_ci
+          POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256'
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d prh_pgtest_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: prh_pgtest_ci
+      PGSSLMODE: disable
+      # 仅为 service 容器的临时口令，job 结束即随容器销毁
+      PGPASSWORD: ci-ephemeral-superuser
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: 版本自证（必须是目标大版本）
+        run: |
+          set -euo pipefail
+          psql -X -At -v ON_ERROR_STOP=1 -c "select current_setting('server_version')"
+          psql -X -At -v ON_ERROR_STOP=1 -c "select current_setting('server_version_num')" \
+            | grep -E "^${{ matrix.pg }}00[0-9]{2}$"
+
+      - name: bootstrap pre（§6.1–6.5，含 §6.4 阶段族自证）
+        run: |
+          set -euo pipefail
+          psql -X -q -v ON_ERROR_STOP=1 -v prh_phase=pre \
+            -f supabase/tests/pg/lib/bootstrap.sql
+
+      - name: 设置迁移者临时口令（仅本 job 内存/容器内）
+        run: |
+          set -euo pipefail
+          psql -X -q -v ON_ERROR_STOP=1 \
+            -c "alter role prh_migrator password '${CI_MIGRATOR_PASSWORD}'"
+
+      - name: 迁移 0001–0004（以真实 prh_migrator TCP/SCRAM 身份）
+        env:
+          PGUSER: prh_migrator
+          PGPASSWORD: ci-ephemeral-migrator
+        run: |
+          set -euo pipefail
+          for f in \
+            supabase/migrations/20261121000100_init_schema.sql \
+            supabase/migrations/20261121000200_rls_policies.sql \
+            supabase/migrations/20261121000300_create_resource_rpc.sql \
+            supabase/migrations/20261122000100_resource_idempotency.sql
+          do
+            echo "== $f"
+            psql -X -q -v ON_ERROR_STOP=1 -1 -f "$f"
+          done
+
+      - name: 迁移 0005（同身份、单事务；§6.4 mid 依赖真实执行者）
+        env:
+          PGUSER: prh_migrator
+          PGPASSWORD: ci-ephemeral-migrator
+        run: |
+          set -euo pipefail
+          psql -X -q -v ON_ERROR_STOP=1 -1 \
+            -f supabase/migrations/20261123000100_resource_writer_security.sql
+
+      - name: 恢复迁移者口令为 NULL
+        run: |
+          set -euo pipefail
+          psql -X -q -v ON_ERROR_STOP=1 -c "alter role prh_migrator password null"
+
+      - name: bootstrap post-0005（§6.4 mid 必须真通过）
+        run: |
+          set -euo pipefail
+          psql -X -q -v ON_ERROR_STOP=1 -v prh_phase=post-0005 \
+            -f supabase/tests/pg/lib/bootstrap.sql
+
+      - name: verify_security.sql（48 条只读断言，L3）
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/verify_security.sql
+
+      - name: 负向对照（证明断言门不是空转：破坏 RLS 后必须失败）
+        run: |
+          set -euo pipefail
+          psql -X -q -v ON_ERROR_STOP=1 -c "alter table public.tags disable row level security"
+          set +e
+          psql -X -q -v ON_ERROR_STOP=1 -f supabase/verify_security.sql > /tmp/neg.log 2>&1
+          code=$?
+          set -e
+          echo "负向对照退出码: $code"
+          test "$code" -ne 0 || { echo "断言门失效：RLS 被关闭后仍然通过"; exit 1; }
+          grep -q 'VS-01' /tmp/neg.log || { echo "失败信息未指向 VS-01"; cat /tmp/neg.log; exit 1; }
+          psql -X -q -v ON_ERROR_STOP=1 -c "alter table public.tags enable row level security"
+          psql -X -q -v ON_ERROR_STOP=1 -f supabase/verify_security.sql
+
+      - name: 记录 real-PG 证据
+        if: always()
+        run: |
+          {
+            echo "### real PG ${{ matrix.pg }}（L3）"
+            echo "- service 容器 postgres:${{ matrix.pg }}，仅 127.0.0.1:5432，job 结束销毁"
+            echo "- bootstrap pre → 0001–0004 → 0005 → bootstrap post-0005 → verify_security.sql"
+            echo "- 负向对照：关闭 tags 的 RLS 后断言门必须失败（已校验退出码非 0）"
+            echo "- 未覆盖：06-dual-user 场景（runner 仅实现 --plan）、JWT/PostgREST 信任链、并发 request_id"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # --------------------------------------------------------------- summary ----
+  evidence-summary:
+    name: evidence summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [static, unit, plan-only]
+    if: always()
+    steps:
+      - name: 汇总各层结论（不掩盖失败）
+        run: |
+          {
+            echo "## 证据分层结论"
+            echo "| 层 | 结论 |"
+            echo "| --- | --- |"
+            echo "| static | ${{ needs.static.result }} |"
+            echo "| unit | ${{ needs.unit.result }} |"
+            echo "| plan-only | ${{ needs.plan-only.result }} |"
+            echo ""
+            echo "guard / pglite / pg-real 结果见各自 job；任一层 failure 即视为整体失败。"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: 任一必需层失败则整体失败
+        if: ${{ needs.static.result != 'success' || needs.unit.result != 'success' || needs.plan-only.result != 'success' }}
+        run: |
+          echo "static / unit / plan-only 中存在失败层"
+          exit 1

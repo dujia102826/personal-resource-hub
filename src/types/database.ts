@@ -28,8 +28,25 @@ export type ResourceRow = {
   description: string
   note: string
   is_favorite: boolean
+  request_id: string | null
+  request_fingerprint: string | null
   created_at: string
   updated_at: string
+}
+
+export interface CreatedResourcePayload {
+  id: string
+  user_id: string
+  type: ResourceType
+  title: string
+  url: string
+  description: string
+  note: string
+  is_favorite: boolean
+  category_id: string | null
+  created_at: string
+  updated_at: string
+  tags: string[]
 }
 
 export type TagRow = {
@@ -113,6 +130,8 @@ export type Database = {
           description?: string
           note?: string
           is_favorite?: boolean
+          request_id?: string | null
+          request_fingerprint?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -192,6 +211,19 @@ export type Database = {
           p_tags?: string[]
         }
         Returns: string
+      }
+      create_resource_v2: {
+        Args: {
+          p_title: string
+          p_url: string
+          p_type: ResourceType
+          p_description?: string
+          p_note?: string
+          p_category_id?: string | null
+          p_tags?: string[]
+          p_request_id: string
+        }
+        Returns: CreatedResourcePayload
       }
     }
     Enums: {

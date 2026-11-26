@@ -44,10 +44,14 @@ npx supabase db push
 | `20261121000100_init_schema.sql` | 枚举、六张表、复合外键、唯一约束、索引、updated_at 与归属校验触发器、附件路径约束、新用户 profile 触发器 |
 | `20261121000200_rls_policies.sql` | 六张表启用 RLS，最小权限策略、关联表双向校验、anon 权限收回 |
 | `20261121000300_create_resource_rpc.sql` | `create_resource` 函数：单事务创建资源与标签关联，含输入校验与标签上限 |
+| `20261122000100_resource_idempotency.sql` | `create_resource_v2`（`request_id` + 服务端指纹幂等）、request 字段与唯一索引、insert/update 闸门、`sha256_hex` |
+| `20261123000100_resource_writer_security.sql` | 专用 `prh_resource_writer` 角色、`create_resource_v2` 改为 SECURITY DEFINER、request 字段收敛为列级白名单、按 `current_user` 判定的 insert 闸门 |
 
 ### 方式 B：Dashboard SQL Editor
 
-按上面的文件名顺序，把三个文件的内容依次粘贴执行。执行完可以在 **Table Editor** 看到六张表。
+按上面的文件名顺序，把五个文件的内容依次粘贴执行（顺序不可调整，0005 依赖 0004 新增的列）。执行完可以在 **Table Editor** 看到六张表。
+
+> 0005 不是普通迁移：首次应用需要 CREATEROLE，收尾权限清理、回滚、回滚后重放都必须由 superuser 执行。各步骤的身份要求与已验证/未验证范围见 [DEPLOYMENT_NOTES.md](DEPLOYMENT_NOTES.md)。
 
 > 如果迁移中途失败，先修复报错再重新执行对应文件；这些语句不是全部幂等的，不要跳过失败的文件继续。
 
@@ -95,7 +99,13 @@ npm run test:db
 2. 退出，用户 B 注册，确认列表为空、看不到 A 的分类。
 3. 用 B 的会话直接请求 A 的资源 id（浏览器控制台执行 `supabase.from('resources').select('*').eq('id', '<A 的资源 id>')`），应返回空数组而不是报错或数据。
 
-部署后可以执行仓库中的只读脚本 [`verify_security.sql`](verify_security.sql)（不会修改数据），确认 RLS、策略数量、表权限与函数属性。也可手动查询：
+部署后可执行仓库中的只读脚本 [`verify_security.sql`](verify_security.sql)：它不写库，逐条断言 RLS、策略数量与角色组成、表/列/函数权限、SECURITY DEFINER 属性、`search_path`、`migration_state`、`prh_resource_writer` 边界等 48 项；任一不成立即以异常中止（psql 退出码非 0），全部通过时打印断言总数。用法：
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h <host> -p <port> -U postgres -d <db> -f supabase/verify_security.sql
+```
+
+也可手动查询：
 
 ```sql
 select tablename, policyname, cmd, roles
@@ -130,3 +140,20 @@ order by tablename, policyname;
 **`new row violates row-level security policy`**：请求的 `user_id` 与当前会话不一致，或没有有效会话。检查是否登录、是否误用了 service_role 之外的旧 key。
 
 **配置后页面仍显示“未配置 Supabase”**：确认变量名拼写为 `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`，且重启了开发服务器。
+
+## 11. 安全断言脚本与 CI 证据分层
+
+`verify_security.sql`（P8）与 `.github/workflows/db-verification.yml`（P9）配合使用。CI 把证据分层，**层与层之间不互相替代**：
+
+| 层 | job | 证明什么 | 不能证明什么 |
+| --- | --- | --- | --- |
+| 静态检查 | `static` | oxlint 通过；断言脚本自身的编号连续性、只读性、无凭据、变异探针可靠 | 任何数据库行为 |
+| L0 单元 | `unit` | 纯函数/契约逻辑（错误分类、request_id、payload 等） | SQL 与权限 |
+| 闸门 | `guard` | PGlite 安全闸门能拦住越权 SQL 片段 | 真实 PG 的角色语义 |
+| L1 | `pglite` | 进程内 WASM Postgres 上的迁移/业务契约 | 真实 ACL、角色成员关系、`SECURITY DEFINER` 真实执行者语义 |
+| plan-only | `plan-only` | 分层与场景计划可生成（0 连接、0 子进程、0 语句） | 任何执行结果 |
+| L3 | `pg-real`（矩阵 16 / 17） | 真实 PG 上 bootstrap pre → 0001–0004 → 0005（以真实 `prh_migrator` 执行）→ bootstrap post-0005 → `verify_security.sql` 48 条断言；并用"关闭 tags 的 RLS 必须让断言门失败"的负向对照证明门非空转 | JWT/PostgREST 信任链、`service_role` API 绕过、并发 `request_id`、S06 行级隔离行为、Supabase L4 |
+
+CI 约束：`permissions: contents: read`；不使用 secrets（仅 service 容器内一次性口令）；不连接任何生产/托管数据库；任一步骤失败即 job 失败，不使用 `continue-on-error`、不自动重试。
+
+`pg-real` 当前**未**覆盖 `06-dual-user` 双用户场景：`supabase/tests/pg/runner.mjs` 只实现了 `--plan`，真实执行器未实现（该场景的证据来自本地 L3 手工执行，28/28 断言）。这一点在 CI summary 中显式标注，不得当作已由 CI 验证。

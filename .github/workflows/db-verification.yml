@@ -197,6 +197,9 @@ jobs:
       PGSSLMODE: disable
       # 仅为 service 容器的临时口令，job 结束即随容器销毁
       PGPASSWORD: ci-ephemeral-superuser
+      # 默认身份 = 容器超管（版本自证 / bootstrap pre / 改口令 / bootstrap post / 断言 / 负向对照）。
+      # 迁移 0001–0005 两个步骤各自显式覆盖为 prh_migrator，绝不继承此值。
+      PGUSER: postgres
     steps:
       - uses: actions/checkout@v4
         with:
@@ -297,23 +300,73 @@ jobs:
     name: evidence summary
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [static, unit, plan-only]
+    needs: [static, unit, guard, pglite, plan-only, pg-real]
     if: always()
     steps:
       - name: 汇总各层结论（不掩盖失败）
         run: |
           {
             echo "## 证据分层结论"
-            echo "| 层 | 结论 |"
-            echo "| --- | --- |"
-            echo "| static | ${{ needs.static.result }} |"
-            echo "| unit | ${{ needs.unit.result }} |"
-            echo "| plan-only | ${{ needs.plan-only.result }} |"
             echo ""
-            echo "guard / pglite / pg-real 结果见各自 job；任一层 failure 即视为整体失败。"
+            echo "| 层 | 结论 | 内容 |"
+            echo "| --- | --- | --- |"
+            echo "| static | ${{ needs.static.result }} | oxlint + 断言脚本自检 34/34 |"
+            echo "| unit | ${{ needs.unit.result }} | L0 单元测试 |"
+            echo "| guard | ${{ needs.guard.result }} | PGlite 安全闸门 181/181 |"
+            echo "| pglite | ${{ needs.pglite.result }} | L1 PGlite 集成测试 |"
+            echo "| plan-only | ${{ needs.plan-only.result }} | 0 连接 0 子进程 0 语句 |"
+            echo "| pg-real | ${{ needs.pg-real.result }} | L3 PostgreSQL 16 / 17 矩阵（48 条断言 + 负向对照） |"
+            echo ""
+            echo "判定规则：任一必需层 failure / cancelled 即整体失败；"
+            echo "正常模式下 guard / pglite / pg-real 被意外跳过同样视为失败（plan-only 模式下这三层的跳过属设计预期）。"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: 任一必需层失败则整体失败
-        if: ${{ needs.static.result != 'success' || needs.unit.result != 'success' || needs.plan-only.result != 'success' }}
+
+      - name: 汇总门（failure / cancelled / 意外 skipped 一律整体失败）
+        env:
+          PLAN_ONLY: ${{ inputs.plan_only }}
+          R_STATIC: ${{ needs.static.result }}
+          R_UNIT: ${{ needs.unit.result }}
+          R_GUARD: ${{ needs.guard.result }}
+          R_PGLITE: ${{ needs.pglite.result }}
+          R_PLAN: ${{ needs.plan-only.result }}
+          R_PGREAL: ${{ needs.pg-real.result }}
         run: |
-          echo "static / unit / plan-only 中存在失败层"
-          exit 1
+          set -uo pipefail
+          fail=0
+
+          # $1=层名 $2=结果 $3=是否允许在 plan-only 模式下跳过(yes/no)
+          check() {
+            name="$1"; result="$2"; allow_skip_in_plan_only="$3"
+            echo "- $name = $result"
+            case "$result" in
+              success)
+                ;;
+              skipped)
+                if [ "$allow_skip_in_plan_only" = "yes" ] && [ "${PLAN_ONLY:-false}" = "true" ]; then
+                  echo "  (plan-only 模式下的预期跳过)"
+                else
+                  echo "::error::$name 被跳过，视为失败（plan_only=${PLAN_ONLY:-false}）"
+                  fail=1
+                fi
+                ;;
+              *)
+                echo "::error::$name 未通过（$result）"
+                fail=1
+                ;;
+            esac
+          }
+
+          # 始终必须执行的层：被跳过也算失败
+          check static    "$R_STATIC"  no
+          check unit      "$R_UNIT"    no
+          check plan-only "$R_PLAN"    no
+          # 设计上随 plan_only 跳过的层：仅在 plan-only 模式允许 skipped
+          check guard     "$R_GUARD"   yes
+          check pglite    "$R_PGLITE"  yes
+          check pg-real   "$R_PGREAL"  yes
+
+          if [ "$fail" -ne 0 ]; then
+            echo "汇总判定：整体失败"
+            exit 1
+          fi
+          echo "汇总判定：全部必需层通过（plan_only=${PLAN_ONLY:-false}）"

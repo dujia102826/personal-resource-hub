@@ -12,8 +12,8 @@ export default function AppRoot() {
 
   if (initializing) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-slate-50 text-slate-500">
-        <span className="grid size-10 place-items-center rounded-xl bg-slate-900 text-xs font-semibold text-white">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-subtle text-muted">
+        <span className="grid size-10 place-items-center rounded-xl bg-primary text-xs font-semibold text-white">
           {PROJECT.shortName}
         </span>
         <p className="inline-flex items-center gap-2 text-sm">

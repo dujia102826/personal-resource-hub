@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import AddResourceDialog from '../components/AddResourceDialog'
 import CategoryDialog from '../components/CategoryDialog'
+import TagDialog from '../components/TagDialog'
 import AppShell from '../components/layout/AppShell'
 import Button from '../components/ui/Button'
 import ErrorState from '../components/ui/ErrorState'
@@ -17,7 +18,7 @@ import ResourceDetailPage from '../pages/ResourceDetailPage'
 import ResourcesPage from '../pages/ResourcesPage'
 import SettingsPage from '../pages/SettingsPage'
 import type { PageId, Route } from '../types/navigation'
-import type { Category, NewCategory, NewResource, Resource } from '../types/resource'
+import type { Category, NewCategory, NewResource, Resource, Tag } from '../types/resource'
 
 interface ToastState {
   message: string
@@ -39,9 +40,18 @@ export default function Workspace() {
     deleteCategory,
     toggleFavorite,
     createCategory,
+    tags,
+    createTag,
+    renameTag,
+    deleteTag,
+    tagSyncError,
+    tagSyncRetrying,
+    reloadTags,
     resetDemoData,
   } = useResources()
-  const { userEmail, signOut } = useAuth()
+  const { userEmail, session, signOut } = useAuth()
+  const activeUserId = session?.user.id ?? (mode === 'demo' ? 'demo' : '')
+  const activeUserIdRef = useRef(activeUserId)
 
   const [route, setRoute] = useState<Route>({ page: 'dashboard' })
   const [returnTo, setReturnTo] = useState<Route>({ page: 'resources' })
@@ -57,9 +67,19 @@ export default function Workspace() {
   const [deleteCategoryPending, setDeleteCategoryPending] = useState(false)
   const [deleteCategoryError, setDeleteCategoryError] = useState<string | null>(null)
   const deleteCategoryPendingRef = useRef(false)
+  const [tagDialogOpen, setTagDialogOpen] = useState(false)
+  const [renamingTag, setRenamingTag] = useState<Tag | null>(null)
+  const [deleteTagTarget, setDeleteTagTarget] = useState<Tag | null>(null)
+  const [deleteTagPending, setDeleteTagPending] = useState(false)
+  const [deleteTagError, setDeleteTagError] = useState<string | null>(null)
+  const deleteTagPendingRef = useRef(false)
   const [toast, setToast] = useState<ToastState | null>(null)
 
   const currentPage: PageId = route.page === 'detail' ? 'resources' : route.page
+
+  useEffect(() => {
+    activeUserIdRef.current = activeUserId
+  }, [activeUserId])
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -70,6 +90,11 @@ export default function Workspace() {
     const timer = window.setTimeout(() => setToast(null), 2600)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    if (route.page !== 'categories') return
+    void reloadTags()
+  }, [route.page, reloadTags])
 
   const showToast = (message: string, tone: ToastState['tone'] = 'default') => {
     setToast({ message, tone })
@@ -88,10 +113,27 @@ export default function Workspace() {
     setRoute(returnTo.page === 'detail' ? { page: 'resources' } : returnTo)
   }
 
-  const handleCreate = async (input: NewResource) => {
-    const created = await addResource(input)
-    setDialogOpen(false)
-    showToast(`已添加「${created.title}」`)
+  const handleCreate = async (input: NewResource, requestId?: string) => {
+    if (!requestId) throw new Error('缺少请求标识，无法创建资源。')
+
+    const requestUserId = activeUserId
+    const { resource, tagsSynced } = await addResource(input, requestId)
+
+    // 用户已经切换：旧请求可以完成，但不能关闭/覆盖新用户的弹窗。
+    if (requestUserId !== activeUserIdRef.current) return
+
+    // 创建弹窗由 AddResourceDialog 在确认本地清理成功后再关闭；
+    // 清理失败时需要保持冻结，不能在这里提前关闭。
+
+    if (tagsSynced) {
+      showToast(`已添加「${resource.title}」`)
+      return
+    }
+
+    showToast(
+      `资源「${resource.title}」已保存，但标签列表同步失败，请到分类管理中重新加载。`,
+      'error',
+    )
   }
 
   const handleUpdate = async (input: NewResource) => {
@@ -173,6 +215,48 @@ export default function Workspace() {
     setDeleteCategoryError(null)
   }
 
+  const handleCreateTag = async (name: string) => {
+    const created = await createTag(name)
+    setTagDialogOpen(false)
+    showToast(`已创建标签「${created.name}」`)
+    if (tagSyncError) void reloadTags()
+  }
+
+  const handleRenameTag = async (name: string) => {
+    if (!renamingTag) return
+
+    const updated = await renameTag(renamingTag.id, name)
+    setRenamingTag(null)
+    showToast(`已重命名标签「${updated.name}」`)
+    if (tagSyncError) void reloadTags()
+  }
+
+  const handleConfirmDeleteTag = async () => {
+    if (!deleteTagTarget || deleteTagPendingRef.current) return
+
+    deleteTagPendingRef.current = true
+    setDeleteTagPending(true)
+    setDeleteTagError(null)
+    try {
+      const deletedName = deleteTagTarget.name
+      await deleteTag(deleteTagTarget.id)
+      setDeleteTagTarget(null)
+      showToast(`已删除标签「${deletedName}」`)
+      if (tagSyncError) void reloadTags()
+    } catch (deleteFailure) {
+      setDeleteTagError(getErrorMessage(deleteFailure, '删除标签失败，请稍后重试。'))
+    } finally {
+      deleteTagPendingRef.current = false
+      setDeleteTagPending(false)
+    }
+  }
+
+  const closeDeleteTagDialog = () => {
+    if (deleteTagPendingRef.current) return
+    setDeleteTagTarget(null)
+    setDeleteTagError(null)
+  }
+
   const handleToggleFavorite = async (id: string) => {
     try {
       await toggleFavorite(id)
@@ -236,6 +320,16 @@ export default function Workspace() {
               setDeleteCategoryError(null)
               setDeleteCategoryTarget(target)
             }}
+            tags={tags}
+            tagSyncError={tagSyncError}
+            tagSyncRetrying={tagSyncRetrying}
+            onRetryTagSync={() => void reloadTags()}
+            onNewTag={() => setTagDialogOpen(true)}
+            onRenameTag={setRenamingTag}
+            onDeleteTag={(target) => {
+              setDeleteTagError(null)
+              setDeleteTagTarget(target)
+            }}
           />
         )
         break
@@ -283,8 +377,8 @@ export default function Workspace() {
           />
         ) : (
           <div className="mx-auto max-w-md py-16 text-center">
-            <h1 className="text-lg font-semibold text-slate-900">资源不存在</h1>
-            <p className="mt-2 text-sm text-slate-500">
+            <h1 className="text-lg font-semibold text-fg">资源不存在</h1>
+            <p className="mt-2 text-sm text-muted">
               这条资源可能已被删除，或不属于当前账号。
             </p>
             <div className="mt-4 flex justify-center">
@@ -309,8 +403,9 @@ export default function Workspace() {
 
       {(dialogOpen || editingResource) && (
         <AddResourceDialog
-          key={editingResource?.id ?? 'create'}
+          key={`${activeUserId}:${editingResource?.id ?? 'create'}`}
           open
+          userId={activeUserId}
           categories={categories}
           mode={editingResource ? 'edit' : 'create'}
           initialResource={editingResource ?? undefined}
@@ -319,6 +414,7 @@ export default function Workspace() {
             setEditingResource(null)
           }}
           onSubmit={editingResource ? handleUpdate : handleCreate}
+          onCleanupWarning={(message) => showToast(message, 'error')}
         />
       )}
 
@@ -334,7 +430,7 @@ export default function Workspace() {
                 取消
               </Button>
               <Button
-                className="bg-rose-600 hover:bg-rose-700"
+                className="bg-danger hover:bg-danger-hover"
                 onClick={() => void handleConfirmDelete()}
                 disabled={deletePending}
               >
@@ -343,15 +439,73 @@ export default function Workspace() {
             </div>
           }
         >
-          <p className="text-sm leading-6 text-slate-700">
+          <p className="text-sm leading-6 text-fg">
             确定删除「<span className="font-medium">{deleteTarget.title}</span>」吗？
           </p>
-          <p className="mt-2 text-xs leading-5 text-slate-500">
+          <p className="mt-2 text-xs leading-5 text-muted">
             关联的标签关系和附件元数据会一并删除；标签本身会保留。
           </p>
           {deleteError && (
-            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+            <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">
               {deleteError}
+            </p>
+          )}
+        </Modal>
+      )}
+
+      {(tagDialogOpen || renamingTag) && (
+        <TagDialog
+          key={renamingTag?.id ?? 'create'}
+          open
+          mode={renamingTag ? 'rename' : 'create'}
+          initialTag={renamingTag ?? undefined}
+          onClose={() => {
+            setTagDialogOpen(false)
+            setRenamingTag(null)
+          }}
+          onSubmit={renamingTag ? handleRenameTag : handleCreateTag}
+        />
+      )}
+
+      {deleteTagTarget && (
+        <Modal
+          open
+          title="删除标签"
+          description="删除后无法恢复，请确认。"
+          onClose={closeDeleteTagDialog}
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={closeDeleteTagDialog}
+                disabled={deleteTagPending}
+              >
+                取消
+              </Button>
+              <Button
+                className="bg-danger hover:bg-danger-hover"
+                onClick={() => void handleConfirmDeleteTag()}
+                disabled={deleteTagPending}
+              >
+                {deleteTagPending ? '删除中…' : '确认删除'}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm leading-6 text-fg">
+            确定删除标签「<span className="font-medium">{deleteTagTarget.name}</span>」吗？
+          </p>
+          <p className="mt-2 text-xs leading-5 text-muted">
+            当前有{' '}
+            {resources.filter((resource) => resource.tags.includes(deleteTagTarget.name)).length}{' '}
+            条资源使用这个标签。
+          </p>
+          <p className="mt-1 text-xs leading-5 text-muted">
+            删除标签只会解除资源与标签的关联，不会删除任何资源。
+          </p>
+          {deleteTagError && (
+            <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">
+              {deleteTagError}
             </p>
           )}
         </Modal>
@@ -387,7 +541,7 @@ export default function Workspace() {
                 取消
               </Button>
               <Button
-                className="bg-rose-600 hover:bg-rose-700"
+                className="bg-danger hover:bg-danger-hover"
                 onClick={() => void handleConfirmDeleteCategory()}
                 disabled={deleteCategoryPending}
               >
@@ -396,19 +550,19 @@ export default function Workspace() {
             </div>
           }
         >
-          <p className="text-sm leading-6 text-slate-700">
+          <p className="text-sm leading-6 text-fg">
             确定删除「<span className="font-medium">{deleteCategoryTarget.name}</span>」吗？
           </p>
-          <p className="mt-2 text-xs leading-5 text-slate-500">
+          <p className="mt-2 text-xs leading-5 text-muted">
             当前有{' '}
             {resources.filter((resource) => resource.categoryId === deleteCategoryTarget.id).length}{' '}
             条资源使用这个分类。
           </p>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
+          <p className="mt-1 text-xs leading-5 text-muted">
             删除分类不会删除这些资源，它们会保留并变为未分类。
           </p>
           {deleteCategoryError && (
-            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+            <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">
               {deleteCategoryError}
             </p>
           )}

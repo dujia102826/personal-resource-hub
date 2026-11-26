@@ -3,13 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8fafc" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F5F7FA" />
     <meta
       name="description"
-      content="Personal Resource Hub —— 个人互联网资源收藏与管理系统。"
+      content="PRH 小海豹团子 —— 个人互联网资源收藏与管理系统。"
     />
-    <title>Personal Resource Hub</title>
+    <title>PRH 小海豹团子 · 个人资源中心</title>
+    <script>
+      /*
+       * 首屏主题防闪白：在样式与 React 挂载之前确定主题。
+       * 只读取本机 localStorage，失败即回退系统主题。
+       */
+      ;(function () {
+        var key = 'prh:theme:v1'
+        var preference = 'system'
+        try {
+          var stored = window.localStorage.getItem(key)
+          if (stored === 'light' || stored === 'dark' || stored === 'system') preference = stored
+        } catch (error) {}
+        var dark = false
+        if (preference === 'dark') dark = true
+        else if (preference === 'light') dark = false
+        else {
+          try {
+            dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          } catch (error) {}
+        }
+        var resolved = dark ? 'dark' : 'light'
+        var root = document.documentElement
+        root.setAttribute('data-theme', resolved)
+        root.style.colorScheme = resolved
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', dark ? '#111827' : '#F5F7FA')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

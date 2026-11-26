@@ -110,7 +110,7 @@ export default function CategoryDialog({
         </Field>
 
         {error && (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+          <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">
             {error}
           </p>
         )}

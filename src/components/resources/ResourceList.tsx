@@ -26,7 +26,11 @@ export default function ResourceList({
     return (
       <>
         {emptyState ?? (
-          <EmptyState title="还没有资源" description="点击「添加资源」记录第一条收藏。" />
+          <EmptyState
+            seal
+            title="还没有资源"
+            description="点击「添加资源」，把第一条链接收进来。"
+          />
         )}
       </>
     )

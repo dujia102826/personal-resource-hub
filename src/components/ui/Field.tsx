@@ -7,7 +7,7 @@ import type {
 import { cn } from '../../lib/utils'
 
 const FIELD_BASE =
-  'w-full rounded-lg border bg-white text-sm text-slate-900 placeholder:text-slate-400 transition focus:ring-2 focus:ring-slate-900/10 focus:outline-none'
+  'w-full rounded-xl border border-line bg-surface text-sm text-fg placeholder:text-muted/80 transition-colors focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted'
 
 interface FieldProps {
   label: string
@@ -30,55 +30,36 @@ export function Field({
 }: FieldProps) {
   return (
     <div className={cn('min-w-0', className)}>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-medium text-slate-700">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-medium text-muted">
         {label}
-        {required && <span className="ml-0.5 text-rose-500">*</span>}
+        {required && (
+          <span className="ml-0.5 text-danger" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       {children}
       {error ? (
-        <p className="mt-1 text-xs text-rose-600">{error}</p>
+        <p className="mt-1 text-xs text-danger" role="alert">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="mt-1 text-xs text-slate-400">{hint}</p>
+        <p className="mt-1 text-xs text-muted">{hint}</p>
       ) : null}
     </div>
   )
 }
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      className={cn(
-        FIELD_BASE,
-        'h-10 border-slate-200 px-3 focus:border-slate-400',
-        className,
-      )}
-      {...props}
-    />
-  )
+  return <input className={cn(FIELD_BASE, 'h-11 px-3', className)} {...props} />
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select
-      className={cn(
-        FIELD_BASE,
-        'h-10 border-slate-200 px-3 focus:border-slate-400',
-        className,
-      )}
-      {...props}
-    />
-  )
+  return <select className={cn(FIELD_BASE, 'h-11 px-3', className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
-    <textarea
-      className={cn(
-        FIELD_BASE,
-        'resize-none border-slate-200 px-3 py-2 leading-6 focus:border-slate-400',
-        className,
-      )}
-      {...props}
-    />
+    <textarea className={cn(FIELD_BASE, 'resize-none px-3 py-2.5 leading-6', className)} {...props} />
   )
 }

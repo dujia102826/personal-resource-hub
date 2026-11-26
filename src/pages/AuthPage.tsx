@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { AlertCircle, Database, LoaderCircle, LockKeyhole } from 'lucide-react'
+import BrandMark from '../components/brand/BrandMark'
 import Button from '../components/ui/Button'
 import { Field, Input } from '../components/ui/Field'
 import { PROJECT } from '../config/project'
@@ -25,15 +26,10 @@ export default function AuthPage({ onEnterDemo }: AuthPageProps) {
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="grid size-9 place-items-center rounded-xl bg-slate-900 text-xs font-semibold text-white"
-      >
-        {PROJECT.shortName}
-      </span>
+      <BrandMark size={38} />
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-slate-900">{PROJECT.name}</p>
-        <p className="truncate text-[11px] text-slate-500">{PROJECT.summary}</p>
+        <p className="truncate text-sm font-semibold text-fg">PRH 小海豹团子</p>
+        <p className="truncate text-[11px] text-muted">{PROJECT.summary}</p>
       </div>
     </div>
   )
@@ -41,8 +37,14 @@ function Brand() {
 
 function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-slate-50 via-white to-indigo-50/60 px-4 py-10">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+    <div className="relative flex min-h-dvh items-center justify-center bg-bg px-4 py-10">
+      <div
+        aria-hidden="true"
+        className="prh-grid-texture pointer-events-none absolute inset-0 opacity-60"
+      />
+      <div
+        className="prh-panel relative w-full max-w-sm p-6 sm:p-7"
+      >
         <Brand />
         <div className="mt-6">{children}</div>
       </div>
@@ -110,20 +112,20 @@ function AuthForm({ signIn, signUp }: AuthFormProps) {
 
   return (
     <AuthShell>
-      <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+      <h1 className="text-lg font-semibold tracking-tight text-fg">
         {mode === 'signin' ? '登录你的资源库' : '创建账号'}
       </h1>
-      <p className="mt-1 text-xs leading-5 text-slate-500">
+      <p className="mt-1 text-xs leading-5 text-muted">
         账号只用于访问你自己的资源，登录状态会保存在当前浏览器。
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-subtle p-1">
         <button
           type="button"
           onClick={() => switchMode('signin')}
           aria-pressed={mode === 'signin'}
-          className={`rounded-md py-1.5 text-xs font-medium transition ${
-            mode === 'signin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+          className={`rounded-lg py-2 text-xs font-medium transition ${
+            mode === 'signin' ? 'bg-surface text-fg shadow-sm' : 'text-muted'
           }`}
         >
           登录
@@ -132,8 +134,8 @@ function AuthForm({ signIn, signUp }: AuthFormProps) {
           type="button"
           onClick={() => switchMode('signup')}
           aria-pressed={mode === 'signup'}
-          className={`rounded-md py-1.5 text-xs font-medium transition ${
-            mode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+          className={`rounded-lg py-2 text-xs font-medium transition ${
+            mode === 'signup' ? 'bg-surface text-fg shadow-sm' : 'text-muted'
           }`}
         >
           注册
@@ -178,14 +180,14 @@ function AuthForm({ signIn, signUp }: AuthFormProps) {
         )}
 
         {error && (
-          <p className="flex items-start gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+          <p className="flex items-start gap-1.5 rounded-lg bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">
             <AlertCircle className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
             {error}
           </p>
         )}
 
         {notice && (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-700">
+          <p className="rounded-lg bg-brand-soft px-3 py-2 text-xs leading-5 text-accent">
             {notice}
           </p>
         )}
@@ -196,7 +198,7 @@ function AuthForm({ signIn, signUp }: AuthFormProps) {
         </Button>
       </form>
 
-      <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-5 text-slate-400">
+      <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-5 text-muted">
         <LockKeyhole className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
         未登录时不会加载任何私人资源；登录后只能读写自己的数据。
       </p>
@@ -213,38 +215,38 @@ function UnconfiguredAuth({
 }) {
   return (
     <AuthShell>
-      <span className="grid size-10 place-items-center rounded-full bg-amber-50 text-amber-600">
+      <span className="grid size-10 place-items-center rounded-full bg-warn-soft text-warn">
         <Database className="size-5" strokeWidth={1.8} />
       </span>
-      <h1 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">
+      <h1 className="mt-3 text-lg font-semibold tracking-tight text-fg">
         尚未配置 Supabase
       </h1>
-      <p className="mt-1 text-xs leading-5 text-slate-500">
+      <p className="mt-1 text-xs leading-5 text-muted">
         应用没有检测到数据库配置，因此不会尝试连接或伪造数据。完成下面的步骤后即可注册登录。
       </p>
 
       {issues.length > 0 && (
-        <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
+        <ul className="mt-3 space-y-1 rounded-lg bg-warn-soft px-3 py-2 text-[11px] leading-5 text-warn">
           {issues.map((issue) => (
             <li key={issue}>· {issue}</li>
           ))}
         </ul>
       )}
 
-      <ol className="mt-4 space-y-2 text-xs leading-5 text-slate-600">
+      <ol className="mt-4 space-y-2 text-xs leading-5 text-muted">
         <li>
-          1. 复制 <code className="rounded bg-slate-100 px-1 py-0.5">.env.example</code> 为{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5">.env.local</code>，填入项目 URL 与
+          1. 复制 <code className="rounded bg-subtle px-1 py-0.5">.env.example</code> 为{' '}
+          <code className="rounded bg-subtle px-1 py-0.5">.env.local</code>，填入项目 URL 与
           anon key。
         </li>
         <li>
-          2. 按 <code className="rounded bg-slate-100 px-1 py-0.5">supabase/README.md</code>{' '}
+          2. 按 <code className="rounded bg-subtle px-1 py-0.5">supabase/README.md</code>{' '}
           执行 Migration，并在 Authentication 中开启邮箱登录。
         </li>
         <li>3. 重启开发服务器后刷新本页。</li>
       </ol>
 
-      <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-[11px] leading-5 text-slate-100">
+      <pre className="mt-3 overflow-x-auto rounded-lg bg-fg p-3 text-[11px] leading-5 text-bg">
         <code>{`VITE_SUPABASE_URL=…
 VITE_SUPABASE_ANON_KEY=…`}</code>
       </pre>
@@ -255,7 +257,7 @@ VITE_SUPABASE_ANON_KEY=…`}</code>
         </Button>
       )}
 
-      <p className="mt-3 text-[11px] leading-5 text-slate-400">
+      <p className="mt-3 text-[11px] leading-5 text-muted">
         演示模式使用内置 Mock 数据，不会写入数据库，刷新页面后恢复初始内容。
       </p>
     </AuthShell>

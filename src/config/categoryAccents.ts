@@ -1,18 +1,25 @@
 import type { CategoryAccent } from '../types/resource'
 
 interface AccentStyle {
+  /** 分类色点 */
   dot: string
+  /** 分类徽标底色/字色 */
   surface: string
 }
 
+/**
+ * 分类强调色统一收敛到语义令牌，只保留蓝系与少量中性/收藏色，
+ * 符合「低饱和科技蓝」的整体基调。
+ */
 export const CATEGORY_ACCENTS: Record<CategoryAccent, AccentStyle> = {
-  indigo: { dot: 'bg-indigo-500', surface: 'bg-indigo-50 text-indigo-700' },
-  emerald: { dot: 'bg-emerald-500', surface: 'bg-emerald-50 text-emerald-700' },
-  amber: { dot: 'bg-amber-500', surface: 'bg-amber-50 text-amber-700' },
-  sky: { dot: 'bg-sky-500', surface: 'bg-sky-50 text-sky-700' },
-  rose: { dot: 'bg-rose-500', surface: 'bg-rose-50 text-rose-700' },
-  violet: { dot: 'bg-violet-500', surface: 'bg-violet-50 text-violet-700' },
+  indigo: { dot: 'bg-primary', surface: 'bg-brand-soft text-accent' },
+  emerald: { dot: 'bg-brand', surface: 'bg-brand-soft text-accent' },
+  amber: { dot: 'bg-favorite', surface: 'bg-favorite-soft text-favorite-text' },
+  sky: { dot: 'bg-primary/60', surface: 'bg-subtle text-fg' },
+  rose: { dot: 'bg-danger', surface: 'bg-danger-soft text-danger' },
+  violet: { dot: 'bg-brand/70', surface: 'bg-subtle text-fg' },
 }
+
 export const ACCENT_LABELS: Record<CategoryAccent, string> = {
   indigo: '靛蓝',
   emerald: '翠绿',

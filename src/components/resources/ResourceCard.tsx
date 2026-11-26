@@ -22,17 +22,32 @@ export default function ResourceCard({
   const hiddenTagCount = resource.tags.length - visibleTags.length
 
   return (
-    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm">
-      <div className="flex items-start gap-2">
+    <article
+      className={cn(
+        'group relative flex h-full flex-col overflow-hidden rounded-[14px] border bg-surface p-4 transition-colors',
+        resource.favorite ? 'border-favorite-soft' : 'border-line',
+        'hover:border-line-strong',
+      )}
+      style={{ boxShadow: 'var(--prh-shadow-card)' }}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-y-0 left-0 w-[3px]',
+          resource.favorite ? 'bg-favorite/70' : 'bg-transparent',
+        )}
+      />
+
+      <div className="flex items-start gap-1">
         <button
           type="button"
           onClick={() => onOpen(resource.id)}
-          className="min-w-0 flex-1 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:outline-none"
+          className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <TypeBadge type={resource.type} />
             {category && (
-              <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
                 <span
                   aria-hidden="true"
                   className={cn('size-1.5 shrink-0 rounded-full', CATEGORY_ACCENTS[category.accent].dot)}
@@ -42,10 +57,10 @@ export default function ResourceCard({
             )}
           </div>
 
-          <h3 className="mt-2 truncate text-sm font-semibold text-slate-900">
+          <h3 className="mt-2.5 line-clamp-2 text-[15px] leading-6 font-semibold text-fg">
             {resource.title}
           </h3>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted">
             {resource.description || '暂无描述'}
           </p>
         </button>
@@ -53,30 +68,26 @@ export default function ResourceCard({
         <FavoriteButton
           active={resource.favorite}
           onToggle={() => onToggleFavorite(resource.id)}
+          className="-mt-2 -mr-2"
         />
       </div>
 
       {visibleTags.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {visibleTags.map((tag) => (
-            <li
-              key={tag}
-              className="rounded-md bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-500"
-            >
+            <li key={tag} className="rounded-md bg-subtle px-1.5 py-0.5 text-[11px] text-muted">
               {tag}
             </li>
           ))}
           {hiddenTagCount > 0 && (
-            <li className="rounded-md px-1.5 py-0.5 text-[11px] text-slate-400">
-              +{hiddenTagCount}
-            </li>
+            <li className="rounded-md px-1.5 py-0.5 text-[11px] text-muted">+{hiddenTagCount}</li>
           )}
         </ul>
       )}
 
-      <div className="mt-auto flex items-center justify-between gap-3 pt-3 text-[11px] text-slate-400">
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3 text-[11px] text-muted">
         <span className="inline-flex shrink-0 items-center gap-1">
-          <Clock className="size-3" strokeWidth={1.8} />
+          <Clock className="size-3" strokeWidth={1.9} aria-hidden="true" />
           {formatDate(resource.createdAt)}
         </span>
         <span className="min-w-0 truncate text-right">{hostOf(resource.url)}</span>

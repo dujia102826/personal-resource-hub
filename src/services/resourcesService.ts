@@ -1,7 +1,13 @@
 import { requireSupabase } from '../lib/supabase'
 import type { Database, ResourceRow } from '../types/database'
 import { isResourceType, type NewResource, type Resource, type ResourceType } from '../types/resource'
-import { DataServiceError, toDataServiceError } from './errors'
+import { mapCreatedResourcePayload } from '../lib/createdResource'
+import {
+  DataServiceError,
+  ResourceCreateAmbiguousError,
+  isDefinitiveResourceCreateError,
+  toDataServiceError,
+} from './errors'
 
 const RESOURCE_SELECT = `
   id,
@@ -78,23 +84,50 @@ export async function getResource(id: string): Promise<Resource | null> {
 }
 
 /** 通过 RPC 在一个事务里创建资源并关联标签。 */
-export async function createResource(input: NewResource): Promise<Resource> {
+export interface CreateResourceRequest extends NewResource {
+  requestId: string
+}
+
+
+/** RPC 直接返回完整资源；不再执行二次 SELECT。 */
+export async function createResource(input: CreateResourceRequest): Promise<Resource> {
   const client = requireSupabase()
-  const { data, error } = await client.rpc('create_resource', {
-    p_title: input.title,
-    p_url: input.url,
-    p_type: input.type,
-    p_description: input.description,
-    p_note: input.note,
-    p_category_id: input.categoryId,
-    p_tags: input.tags,
-  })
 
-  if (error) throw toDataServiceError(error, '保存资源失败。')
+  let response: Awaited<ReturnType<typeof client.rpc<'create_resource_v2'>>>
+  try {
+    response = await client.rpc('create_resource_v2', {
+      p_title: input.title,
+      p_url: input.url,
+      p_type: input.type,
+      p_description: input.description,
+      p_note: input.note,
+      p_category_id: input.categoryId,
+      p_tags: input.tags,
+      p_request_id: input.requestId,
+    })
+  } catch {
+    // 网络中断/超时：服务端可能已经提交，不能按确定失败处理。
+    throw new ResourceCreateAmbiguousError()
+  }
 
-  const created = await getResource(data as string)
-  if (!created) throw toDataServiceError(new Error('保存成功但无法读取新资源。'))
-  return created
+  if (response.error) {
+    const serviceError = toDataServiceError(response.error, '保存资源失败。')
+    // 只有明确证明事务已失败的 SQLSTATE 才能释放 requestId；
+    // PGRST、网关、网络和未知错误保守地保留 requestId。
+    if (!isDefinitiveResourceCreateError(response.error)) {
+      throw new ResourceCreateAmbiguousError(serviceError.message)
+    }
+    throw serviceError
+  }
+
+  if (!response.data) throw new ResourceCreateAmbiguousError()
+
+  try {
+    return mapCreatedResourcePayload(response.data)
+  } catch {
+    // RPC 已返回成功但没有可用的完整资源：保留 requestId，重试可幂等返回。
+    throw new ResourceCreateAmbiguousError()
+  }
 }
 
 export async function updateResource(

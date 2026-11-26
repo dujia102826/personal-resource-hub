@@ -7,6 +7,13 @@ import {
   listCategories,
   updateCategory as updateCategoryRecord,
 } from '../services/categoriesService'
+import {
+  createTag as createTagRecord,
+  deleteTag as deleteTagRecord,
+  listTags,
+  renameTag as renameTagRecord,
+} from '../services/tagsService'
+import { MAX_RESOURCE_TAGS, getTagNameError } from '../lib/utils'
 import { getErrorMessage, toDataServiceError } from '../services/errors'
 import {
   createResource as createResourceRecord,
@@ -15,9 +22,10 @@ import {
   setResourceFavorite,
   updateResource as updateResourceRecord,
 } from '../services/resourcesService'
-import type { Category, NewCategory, NewResource, Resource } from '../types/resource'
+import type { Category, NewCategory, NewResource, Resource, Tag } from '../types/resource'
 import {
   ResourcesContext,
+  type AddResourceResult,
   type DataMode,
   type DataStatus,
   type ResourcesContextValue,
@@ -27,6 +35,9 @@ function createId() {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
+
+const demoTags: Tag[] = [...new Set(initialResources.flatMap((resource) => resource.tags))]
+  .map((name, index) => ({ id: `demo-tag-${index}`, name }))
 
 interface ResourcesProviderProps {
   mode: DataMode
@@ -40,18 +51,24 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
   const [categories, setCategories] = useState<Category[]>(
     mode === 'demo' ? demoCategories : [],
   )
+  const [tags, setTags] = useState<Tag[]>(mode === 'demo' ? demoTags : [])
+  const [tagSyncError, setTagSyncError] = useState<string | null>(null)
+  const [tagSyncRetrying, setTagSyncRetrying] = useState(false)
   const [status, setStatus] = useState<DataStatus>(mode === 'demo' ? 'ready' : 'loading')
   const [error, setError] = useState<string | null>(null)
   const favoritePending = useRef(new Set<string>())
 
   const fetchSupabaseData = useCallback(async () => {
     try {
-      const [nextResources, nextCategories] = await Promise.all([
+      const [nextResources, nextCategories, nextTags] = await Promise.all([
         listResources(),
         listCategories(),
+        listTags(),
       ])
       setResources(nextResources)
       setCategories(nextCategories)
+      setTags(nextTags)
+      setTagSyncError(null)
       setStatus('ready')
     } catch (loadError) {
       setError(getErrorMessage(loadError, '加载数据失败，请稍后重试。'))
@@ -63,6 +80,8 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
     if (mode === 'demo') {
       setResources(initialResources)
       setCategories(demoCategories)
+      setTags(demoTags)
+      setTagSyncError(null)
       setError(null)
       setStatus('ready')
       return
@@ -81,23 +100,69 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
   }, [mode, fetchSupabaseData])
 
   const addResource = useCallback(
-    async (input: NewResource) => {
+    async (input: NewResource, requestId: string): Promise<AddResourceResult> => {
+      if (input.tags.length > MAX_RESOURCE_TAGS) {
+        throw new Error(`最多只能添加 ${MAX_RESOURCE_TAGS} 个标签`)
+      }
+
+      for (const tagName of input.tags) {
+        const nameError = getTagNameError(tagName)
+        if (nameError) throw new Error(nameError)
+      }
+
       if (mode === 'demo') {
+        const canonicalNames = new Map(tags.map((tag) => [tag.name.toLowerCase(), tag.name]))
+        const seen = new Set<string>()
+        const normalizedTags: string[] = []
+
+        for (const rawName of input.tags) {
+          const canonicalName = canonicalNames.get(rawName.toLowerCase()) ?? rawName.trim()
+          const key = canonicalName.toLowerCase()
+          if (seen.has(key)) continue
+          seen.add(key)
+          normalizedTags.push(canonicalName)
+        }
+
         const resource: Resource = {
           ...input,
+          tags: normalizedTags,
           id: createId(),
           createdAt: new Date().toISOString(),
           favorite: false,
         }
         setResources((prev) => [resource, ...prev])
-        return resource
+        setTags((prev) => {
+          const existing = new Set(prev.map((tag) => tag.name.toLowerCase()))
+          const newTags = normalizedTags
+            .filter((name) => !existing.has(name.toLowerCase()))
+            .map((name) => ({ id: createId(), name }))
+          return [...prev, ...newTags]
+        })
+        setTagSyncError(null)
+        return { resource, tagsSynced: true }
       }
 
-      const created = await createResourceRecord(input)
-      setResources((prev) => [created, ...prev])
-      return created
+      const created = await createResourceRecord({ ...input, requestId })
+      setResources((prev) => {
+        const existing = prev.find((resource) => resource.id === created.id)
+        if (existing) {
+          return prev.map((resource) => (resource.id === created.id ? created : resource))
+        }
+        return [created, ...prev]
+      })
+
+      try {
+        const nextTags = await listTags()
+        setTags(nextTags)
+        setTagSyncError(null)
+        return { resource: created, tagsSynced: true }
+      } catch (tagError) {
+        // 资源已经保存成功，标签列表同步失败不能反过来判定创建失败。
+        setTagSyncError(getErrorMessage(tagError, '标签列表刷新失败。'))
+        return { resource: created, tagsSynced: false }
+      }
     },
-    [mode],
+    [mode, tags],
   )
 
   const updateResource = useCallback(
@@ -267,10 +332,128 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
     [mode],
   )
 
+  const reloadTags = useCallback(async () => {
+    if (mode === 'demo') {
+      setTagSyncError(null)
+      return
+    }
+
+    setTagSyncRetrying(true)
+    try {
+      setTags(await listTags())
+      setTagSyncError(null)
+    } catch (reloadError) {
+      setTagSyncError(getErrorMessage(reloadError, '标签列表刷新失败。'))
+    } finally {
+      setTagSyncRetrying(false)
+    }
+  }, [mode])
+
+  const createTag = useCallback(
+    async (name: string) => {
+      const nameError = getTagNameError(name)
+      if (nameError) throw new Error(nameError)
+
+      const normalized = name.trim()
+
+      if (mode === 'demo') {
+        if (tags.some((tag) => tag.name.toLowerCase() === normalized.toLowerCase())) {
+          throw new Error('已存在同名标签，请换一个名称。')
+        }
+
+        const tag: Tag = { id: createId(), name: normalized }
+        setTags((prev) => [...prev, tag])
+        return tag
+      }
+
+      const created = await createTagRecord(normalized)
+      setTags((prev) => [...prev, created])
+      return created
+    },
+    [mode, tags],
+  )
+
+  const renameTag = useCallback(
+    async (id: string, name: string) => {
+      const nameError = getTagNameError(name)
+      if (nameError) throw new Error(nameError)
+
+      const normalized = name.trim()
+
+      const target = tags.find((tag) => tag.id === id)
+      if (!target) throw new Error('标签不存在。')
+
+      if (mode === 'demo') {
+        if (
+          tags.some(
+            (tag) => tag.id !== id && tag.name.toLowerCase() === normalized.toLowerCase(),
+          )
+        ) {
+          throw new Error('已存在同名标签，请换一个名称。')
+        }
+
+        const updated: Tag = { ...target, name: normalized }
+        setTags((prev) => prev.map((tag) => (tag.id === id ? updated : tag)))
+        setResources((prev) =>
+          prev.map((resource) => ({
+            ...resource,
+            tags: resource.tags.map((tagName) =>
+              tagName === target.name ? normalized : tagName,
+            ),
+          })),
+        )
+        return updated
+      }
+
+      const updated = await renameTagRecord(id, normalized)
+      setTags((prev) => prev.map((tag) => (tag.id === id ? updated : tag)))
+      setResources((prev) =>
+        prev.map((resource) => ({
+          ...resource,
+          tags: resource.tags.map((tagName) =>
+            tagName === target.name ? updated.name : tagName,
+          ),
+        })),
+      )
+      return updated
+    },
+    [mode, tags],
+  )
+
+  const deleteTag = useCallback(
+    async (id: string) => {
+      const target = tags.find((tag) => tag.id === id)
+      if (!target) throw new Error('标签不存在。')
+
+      if (mode === 'demo') {
+        setTags((prev) => prev.filter((tag) => tag.id !== id))
+        setResources((prev) =>
+          prev.map((resource) => ({
+            ...resource,
+            tags: resource.tags.filter((name) => name !== target.name),
+          })),
+        )
+        return
+      }
+
+      await deleteTagRecord(id)
+      setTags((prev) => prev.filter((tag) => tag.id !== id))
+      setResources((prev) =>
+        prev.map((resource) => ({
+          ...resource,
+          tags: resource.tags.filter((name) => name !== target.name),
+        })),
+      )
+    },
+    [mode, tags],
+  )
+
   const resetDemoData = useCallback(() => {
     if (mode !== 'demo') return
     setResources(initialResources)
     setCategories(demoCategories)
+    setTags(demoTags)
+    setTagSyncError(null)
     setError(null)
     setStatus('ready')
   }, [mode])
@@ -282,6 +465,10 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       error,
       resources,
       categories,
+      tags,
+      tagSyncError,
+      tagSyncRetrying,
+      reloadTags,
       refresh: load,
       addResource,
       updateResource,
@@ -290,6 +477,9 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       createCategory,
       updateCategory,
       deleteCategory,
+      createTag,
+      renameTag,
+      deleteTag,
       resetDemoData,
     }),
     [
@@ -298,6 +488,10 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       error,
       resources,
       categories,
+      tags,
+      tagSyncError,
+      tagSyncRetrying,
+      reloadTags,
       load,
       addResource,
       updateResource,
@@ -306,6 +500,9 @@ export default function ResourcesProvider({ mode, children }: ResourcesProviderP
       createCategory,
       updateCategory,
       deleteCategory,
+      createTag,
+      renameTag,
+      deleteTag,
       resetDemoData,
     ],
   )

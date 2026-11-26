@@ -1,8 +1,10 @@
-import { LogOut, Plus } from 'lucide-react'
+import { Moon, Plus, Sun } from 'lucide-react'
+import BrandMark from '../brand/BrandMark'
 import { NAV_ITEMS } from '../../config/navigation'
 import { PROJECT } from '../../config/project'
 import { useAuth } from '../../hooks/useAuth'
 import { useResources } from '../../hooks/useResources'
+import { useTheme } from '../../hooks/useTheme'
 import { cn } from '../../lib/utils'
 import type { PageId } from '../../types/navigation'
 
@@ -15,24 +17,22 @@ interface SidebarProps {
 export default function Sidebar({ currentPage, onNavigate, onAddResource }: SidebarProps) {
   const { userEmail, signOut } = useAuth()
   const { mode } = useResources()
+  const { resolved, setPreference } = useTheme()
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-900 text-xs font-semibold text-white"
-        >
-          {PROJECT.shortName}
-        </span>
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-surface lg:flex">
+      <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-line px-5">
+        <BrandMark size={34} />
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold tracking-tight text-slate-900">{PROJECT.name}</p>
-          <p className="truncate text-[11px] text-slate-500">{PROJECT.summary}</p>
+          <p className="truncate text-[13px] font-semibold tracking-tight text-fg">
+            {PROJECT.name}
+          </p>
+          <p className="truncate text-[11px] text-muted">{PROJECT.summary}</p>
         </div>
       </div>
 
       <nav aria-label="主导航" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {NAV_ITEMS.map(({ page, label, icon: Icon }) => {
+        {NAV_ITEMS.map(({ page, label, icon: Icon, hint }) => {
           const active = page === currentPage
           return (
             <button
@@ -40,45 +40,70 @@ export default function Sidebar({ currentPage, onNavigate, onAddResource }: Side
               type="button"
               onClick={() => onNavigate(page)}
               aria-current={active ? 'page' : undefined}
+              title={hint}
               className={cn(
-                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:outline-none',
+                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
                 active
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                  ? 'bg-brand-soft text-accent'
+                  : 'text-muted hover:bg-subtle hover:text-fg',
               )}
             >
-              <Icon className="size-4" strokeWidth={1.8} />
-              {label}
+              <Icon className="size-4 shrink-0" strokeWidth={active ? 2.1 : 1.8} />
+              <span className="truncate">{label}</span>
+              {active && (
+                <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />
+              )}
             </button>
           )
         })}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-100 p-3">
-        <div className="mb-2 flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5">
+      <div className="shrink-0 space-y-2 border-t border-line p-3">
+        <div className="flex items-center gap-2 rounded-xl bg-subtle px-2.5 py-2">
           <span
             aria-hidden="true"
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[11px] font-semibold text-slate-600"
+            className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-[11px] font-semibold text-accent"
           >
             {userEmail?.[0]?.toUpperCase() ?? 'D'}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-medium text-slate-700">
-              {userEmail ?? '演示模式'}
-            </p>
-            <p className="truncate text-[10px] text-slate-400">
-              {mode === 'demo' ? '本地 Mock 数据' : 'Supabase 已连接'}
+            <p className="truncate text-[12px] font-medium text-fg">{userEmail ?? '演示模式'}</p>
+            <p className="truncate text-[10px] text-muted">
+              {mode === 'demo' ? '本地演示数据' : 'Supabase 已连接'}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setPreference(resolved === 'dark' ? 'light' : 'dark')}
+            aria-label={resolved === 'dark' ? '切换到浅色主题' : '切换到深色主题'}
+            title={resolved === 'dark' ? '切换到浅色主题' : '切换到深色主题'}
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-fg"
+          >
+            {resolved === 'dark' ? (
+              <Sun className="size-4" strokeWidth={1.8} />
+            ) : (
+              <Moon className="size-4" strokeWidth={1.8} />
+            )}
+          </button>
           {userEmail && (
             <button
               type="button"
               onClick={() => void signOut().catch(() => undefined)}
               aria-label="退出登录"
               title="退出登录"
-              className="grid size-7 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-white hover:text-slate-700"
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-fg"
             >
-              <LogOut className="size-3.5" strokeWidth={1.8} />
+              <svg
+                className="size-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M15 17l5-5-5-5M20 12H9M12 19H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6" />
+              </svg>
             </button>
           )}
         </div>
@@ -86,12 +111,12 @@ export default function Sidebar({ currentPage, onNavigate, onAddResource }: Side
         <button
           type="button"
           onClick={onAddResource}
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:outline-none"
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <Plus className="size-4" strokeWidth={2} />
+          <Plus className="size-4" strokeWidth={2.2} />
           添加资源
         </button>
-        <p className="mt-3 px-1 text-[11px] leading-4 text-slate-400">{PROJECT.stage}</p>
+        <p className="px-1 text-[11px] leading-4 text-muted">{PROJECT.stage}</p>
       </div>
     </aside>
   )

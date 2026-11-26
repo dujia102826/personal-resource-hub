@@ -16,14 +16,14 @@ export default function FavoriteButton({ active, onToggle, className }: Favorite
       aria-label={active ? '取消收藏' : '加入收藏'}
       title={active ? '取消收藏' : '加入收藏'}
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-lg transition focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:outline-none',
+        'grid size-11 shrink-0 place-items-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         active
-          ? 'text-amber-500 hover:bg-amber-50'
-          : 'text-slate-300 hover:bg-slate-100 hover:text-slate-500',
+          ? 'text-favorite-text hover:bg-favorite-soft'
+          : 'text-muted hover:bg-subtle hover:text-fg',
         className,
       )}
     >
-      <Star className="size-4" fill={active ? 'currentColor' : 'none'} strokeWidth={1.8} />
+      <Star className="size-[18px]" fill={active ? 'currentColor' : 'none'} strokeWidth={1.9} />
     </button>
   )
 }

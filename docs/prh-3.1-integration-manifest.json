@@ -1,0 +1,147 @@
+{
+  "manifest": "prh-3.1-integration-manifest",
+  "version": "1.0",
+  "generatedAt": "2026-11-26T23:30:00+08:00",
+  "scope": "本地分支 feature/prh-3.1-ui；未 push、未开 PR、未改动远端与 master",
+  "baseline": {
+    "commit": "63bc158146a53cb66da49c2c79336e959fc1cb80",
+    "originBranch": "ci/p8-p9-verification",
+    "remoteHeadAtStart": "63bc158146a53cb66da49c2c79336e959fc1cb80",
+    "remoteUnchanged": true,
+    "lineage": "8475924 -> 9379068 -> 7457fb6 -> 64d6228 -> 63bc158（线性，merge-base 校验通过）"
+  },
+  "branch": {
+    "name": "feature/prh-3.1-ui",
+    "commits": [
+      {
+        "sha": "995a97d",
+        "subject": "chore(db): 集成 2.9 最终补丁（CI 触发分支 / setup 五份 Migration / pg 断言库）"
+      },
+      {
+        "sha": "5bf8d21",
+        "subject": "feat(ui): PRH 3.1 科技风 UI 升级（语义令牌 / 三态主题 / 五页重构 / 表单与可访问性）"
+      },
+      {
+        "sha": "docs(prh-3.1)",
+        "subject": "docs(prh-3.1): 最终报告与集成清单（HTTP V2 哈希 / 回归结果 / 缺口披露）"
+      }
+    ],
+    "headNote": "head 为 docs(prh-3.1) 收尾提交；它之前的实现提交是 5bf8d218d625200256a20af053d73701b86b7a10"
+  },
+  "wipRestore": {
+    "source": "PRH-0A-BACKUP-20261126-173809.zip",
+    "sourcePath": "C:/Users/杜家宝/Desktop/PRH-项目归档/00-备份-0A基线/PRH-0A-BACKUP-20261126-173809.zip",
+    "verifiedAtRestore": "15/15 SHA-256 与 SHA256SUMS.txt 一致（按 zip 条目字节与工作区字节双向校验）",
+    "afterUiWork": {
+      "unchanged": [
+        "src/contexts/resourcesContext.ts",
+        "src/contexts/ResourcesProvider.tsx",
+        "src/lib/utils.ts",
+        "src/services/resourcesService.ts",
+        "src/services/tagsService.ts",
+        "supabase/tests/pg/lib/assert.mjs",
+        "supabase/tests/pg/scenarios/README.md",
+        "tests/ui/harness.html",
+        "tests/ui/harness.tsx",
+        "tests/ui/lifecycle.test.mjs"
+      ],
+      "changedByUiPhase": [
+        "docs/setup.md",
+        "src/app/Workspace.tsx",
+        "src/components/AddResourceDialog.tsx",
+        "src/components/TagDialog.tsx",
+        "src/pages/CategoriesPage.tsx"
+      ],
+      "note": "UI 阶段只改呈现层与文案措辞；AddResourceDialog 的业务逻辑与 DOM 契约未改，test:ui 98/98 通过"
+    }
+  },
+  "patch29": {
+    "files": [
+      {
+        "path": ".github/workflows/db-verification.yml",
+        "action": "push 触发增加 ci/p8-p9-verification",
+        "sha256": "ceb6e09b5a943f06b83968df2792d4ed58afe7ed8d4746523a3ee2e6d59bc2b2",
+        "bytes": 14287
+      },
+      {
+        "path": "docs/setup.md",
+        "action": "手写合并 0001–0005 五份 Migration 说明，保留 0005 CREATEROLE 与回滚 superuser 提示",
+        "sha256": "2fb2a3492b4a743bd1cc968692239e76a50d107b025242dc7081113278a65561",
+        "bytes": 3648
+      },
+      {
+        "path": "supabase/tests/README.md",
+        "action": "移除指向不存在文件的 scenarios/README.md 引用（改为本文件 §1.6）",
+        "sha256": "ebdf0492932c2328b4be9efddff766a94615b2c04bb0156af7e756f209a63222",
+        "bytes": 37137
+      }
+    ]
+  },
+  "httpSuites": {
+    "version": "v2",
+    "path": "scripts/http-suites-tight.mjs",
+    "sha256": "1b32c3d81a04b622b3641e64a40ac06678e16a54908c8db325b3760a93288923",
+    "bytes": 24953,
+    "oldSha256SumsValue": "f87031218e755cced0e955864b4989c92805739bc2ae93681260a57d538c8637",
+    "disclosure": "2.9 归档内 SHA256SUMS.txt 记录的是 V1 期间写下的哈希 f8703121…，与盘上 V2 文件 1b32c3d8… 不一致；该差异已在 2.9 附记（FINAL-CLOSE-ADDENDUM.md）说明，本清单以盘上实文件 V2 哈希为准。",
+    "evidenceKept": [
+      "PRH-2.9-FINAL-CLOSE-REPORT.md",
+      "FINAL-CLOSE-ADDENDUM.md",
+      "evidence/（H1–H4 77/77 运行日志与请求记录）",
+      "addendum-evidence/（V1→V2 diff 与复跑日志）"
+    ]
+  },
+  "verification": {
+    "build": { "command": "npm run build", "exit": 0 },
+    "lint": { "command": "npm run lint", "exit": 0, "warnings": 0, "errors": 0 },
+    "unit": { "command": "npm run test:unit", "exit": 0, "pass": 157, "total": 157 },
+    "dbAll": { "command": "npm run test:db:all", "exit": 0, "pass": 256, "total": 256 },
+    "pgGuard": { "command": "npm run test:pg:guard", "exit": 0, "pass": 201, "total": 201 },
+    "verifySql": { "command": "npm run test:verify-sql", "exit": 0, "pass": 34, "total": 34 },
+    "plan": {
+      "command": "npm run test:pg -- --plan",
+      "exit": 0,
+      "note": "PLAN_RESULT 里的 connections=0 / subprocesses=0 / statements=0 是 runner.mjs:407 写死的字面量，不作为运行期观测证据"
+    },
+    "ui": {
+      "command": "npm run test:ui",
+      "exit": 0,
+      "pass": 98,
+      "total": 98,
+      "prereq": "Chrome headless --remote-debugging-port=9222 + Vite dev --port 5174 --host 127.0.0.1"
+    }
+  },
+  "uiEvidence": {
+    "auditCommand": "node C:/Windows/Temp/prh/p10/audit.mjs",
+    "auditResult": {
+      "viewports": ["360", "768", "1440"],
+      "themes": ["light", "dark"],
+      "textContrastFailures": 0,
+      "iconContrastFailures": 0,
+      "touchTargetFailures": 0,
+      "horizontalOverflow": 0
+    },
+    "interactionCommand": "node C:/Windows/Temp/prh/p10/interaction.mjs",
+    "interactionResult": { "pass": 16, "total": 16 },
+    "screenshots": [
+      { "name": "prh-360-light.png", "sha256_16": "F6AD40F67126EB2B" },
+      { "name": "prh-360-dark.png", "sha256_16": "0F23CA4CF953997F" },
+      { "name": "prh-768-light.png", "sha256_16": "602D93F526B35DE2" },
+      { "name": "prh-768-dark.png", "sha256_16": "D47F098E369DD1F3" },
+      { "name": "prh-1440-light.png", "sha256_16": "FB40A958ED0907AE" },
+      { "name": "prh-1440-dark.png", "sha256_16": "E0FF4C0C87A85052" },
+      { "name": "prh-1440-light-resources.png", "sha256_16": "D4861AEF97577E4E" },
+      { "name": "prh-1440-dark-resources.png", "sha256_16": "60493DA007473DBB" },
+      { "name": "prh-1440-light-categories.png", "sha256_16": "B937E73F9D289E1B" },
+      { "name": "prh-1440-dark-categories.png", "sha256_16": "A410FB0FC2E939B8" },
+      { "name": "prh-1440-light-favorites.png", "sha256_16": "B38878369CDA2A10" },
+      { "name": "prh-1440-dark-favorites.png", "sha256_16": "4AB474E19371EC98" },
+      { "name": "prh-1440-light-settings.png", "sha256_16": "FEA2C298EBE8658A" },
+      { "name": "prh-1440-dark-settings.png", "sha256_16": "E503F2913AADC60A" }
+    ]
+  },
+  "gaps": [
+    "设计交接包 PRH_UI_V0.5_设计交接包.zip 与 5 张设计图、PRH_V0.5_demo.html 在本机不存在，其 SHA256SUMS 无法校验；本轮按用户给定令牌表实现，未声称校验过设计包",
+    "品牌图标为本轮手绘 SVG 临时资产（未定稿），正式图标需独立导出多尺寸后替换"
+  ]
+}

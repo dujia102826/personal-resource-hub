@@ -20,6 +20,7 @@ import {
   CREDENTIAL_ENV_VARS,
   DBNAME_PATTERN,
   DECISION_KEYS,
+  EXECUTION_FLAG,
   EXIT_ALLOW,
   EXIT_REFUSE,
   FORBIDDEN_ENV_VARS,
@@ -33,10 +34,13 @@ import {
   decideAck,
   decideArgs,
   decideEnvironment,
+  decideExecution,
+  decideExecutionArgs,
   decideMode,
   decidePreflight,
   decideTarget,
   describeDecision,
+  parseExecutionArgs,
 } from './guard.mjs'
 
 let total = 0
@@ -92,10 +96,10 @@ const validTarget = (overrides = {}) => ({
 const envWithAck = (extra = {}) => ({ [ACK_NAME]: ACK_VALUE, ...extra })
 
 // ===========================================================================
-// 0 · 阶段能力声明：P1 没有「放行执行」这回事
+// 0 · 阶段能力声明：执行能力存在 ≠ 已授权；预检查仍不是授权
 // ===========================================================================
 
-check('REAL_EXECUTION_SUPPORTED 恒为 false', REAL_EXECUTION_SUPPORTED, false)
+check('REAL_EXECUTION_SUPPORTED 为 true（执行器已入库）', REAL_EXECUTION_SUPPORTED, true)
 check('PREFLIGHT_IS_AUTHORIZATION 恒为 false（预检查不等于授权）', PREFLIGHT_IS_AUTHORIZATION, false)
 check(
   '前置检查通过时的 mode 恰为 preflight（不是 execution / run）',
@@ -103,12 +107,12 @@ check(
   'preflight',
 )
 check(
-  '前置检查 ok=true 也不携带任何执行/授权语义',
+  '前置检查 ok=true 仍不携带授权语义（授权开关恒 false，执行能力开关为 true）',
   [safe(decidePreflight({ env: envWithAck(), target: validTarget() })).code, PREFLIGHT_IS_AUTHORIZATION, REAL_EXECUTION_SUPPORTED],
-  ['ALLOW', false, false],
+  ['ALLOW', false, true],
 )
 check(
-  '全部允许返回值都不属于执行模式',
+  '前置检查的子判定都不属于执行模式',
   [decideArgs(['--plan']), decideArgs(['--help']), decideEnvironment({}), decideTarget(validTarget()), decideAck(envWithAck()), decidePreflight({ env: envWithAck(), target: validTarget() })]
     .map((decision) => decision.mode)
     .filter((mode) => mode === 'execution' || mode === 'run' || mode === 'execute'),
@@ -484,6 +488,110 @@ check(
   ),
   [],
 )
+
+// --- 12. 执行闸门（阶段 P10：S06 双会话执行入口）---
+// 这一节只测"形态判定 + 四道子闸门的串联顺序"，不建立任何连接。
+const execBase = [
+  EXECUTION_FLAG,
+  '--scenario=S06',
+  '--pg-major=16',
+  '--port=' + String(PORT_MIN),
+  '--database=prh_pgtest_s06',
+  '--cluster=prhs06',
+  '--data-dir=/var/lib/postgresql/16/prhs06',
+  '--marker=/var/lib/postgresql/16/prhs06/PRH_S06_run1',
+  '--run-id=run1',
+  '--report-dir=/tmp/s06-report',
+]
+
+const execTarget = (overrides = {}) =>
+  validTarget({ port: PORT_MIN, database: 'prh_pgtest_s06', user: 'authenticator', ...overrides })
+
+checkRefuse('执行模式：空参数按 ARG_MISSING 拒绝', decideExecutionArgs([]), 'ARG_MISSING')
+checkRefuse('执行模式：只给 --plan 不构成执行意图', decideExecutionArgs(['--plan']), 'EXECUTE_FLAG_MISSING')
+checkRefuse('执行模式：缺 --scenario 按 SCENARIO_MISSING 拒绝', decideExecutionArgs([EXECUTION_FLAG]), 'SCENARIO_MISSING')
+checkRefuse(
+  '执行模式：未支持场景按 SCENARIO_NOT_SUPPORTED 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, '--scenario=S07']),
+  'SCENARIO_NOT_SUPPORTED',
+)
+checkRefuse(
+  '执行模式：非整数端口按 PORT_NOT_INTEGER 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, '--scenario=S06', '--port=abc']),
+  'PORT_NOT_INTEGER',
+)
+checkRefuse(
+  '执行模式：非法大版本按 PG_MAJOR_INVALID 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, '--scenario=S06', '--pg-major=15']),
+  'PG_MAJOR_INVALID',
+)
+checkRefuse(
+  '执行模式：未知参数按 ARG_UNKNOWN 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, '--scenario=S06', '--force']),
+  'ARG_UNKNOWN',
+)
+checkRefuse(
+  '执行模式：空取值按 ARG_VALUE_EMPTY 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, '--scenario=S06', '--report-dir=']),
+  'ARG_VALUE_EMPTY',
+)
+checkRefuse(
+  '执行模式：重复参数按 ARG_DUPLICATE 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, '--scenario=S06', '--scenario=S06']),
+  'ARG_DUPLICATE',
+)
+checkRefuse(
+  '执行模式：重复 --execute 按 EXECUTE_FLAG_DUPLICATE 拒绝',
+  decideExecutionArgs([EXECUTION_FLAG, EXECUTION_FLAG, '--scenario=S06']),
+  'EXECUTE_FLAG_DUPLICATE',
+)
+checkAllow(
+  '执行模式：完整参数 + 合法环境 + 合法目标 + ACK 时放行到 execute',
+  decideExecution({ argv: execBase, env: envWithAck(), target: execTarget() }),
+  'execute',
+)
+checkRefuse(
+  '执行模式：缺 ACK 仍拒绝（执行能力存在不等于已授权）',
+  decideExecution({ argv: execBase, env: {}, target: execTarget() }),
+  'ACK_MISSING',
+)
+checkRefuse(
+  '执行模式：环境含 PGPASSWORD 仍拒绝',
+  decideExecution({ argv: execBase, env: envWithAck({ PGPASSWORD: 'x' }), target: execTarget() }),
+  'ENV_FORBIDDEN_VAR',
+)
+checkRefuse(
+  '执行模式：目标主机非 loopback 仍拒绝',
+  decideExecution({ argv: execBase, env: envWithAck(), target: execTarget({ host: '10.0.0.1' }) }),
+  'HOST_NOT_ALLOWLISTED',
+)
+checkRefuse(
+  '执行模式：端口越出 55500–55599 仍拒绝',
+  decideExecution({ argv: execBase, env: envWithAck(), target: execTarget({ port: 55416 }) }),
+  'PORT_OUT_OF_RANGE',
+)
+checkRefuse(
+  '执行模式：库名缺 prh_pgtest_ 前缀仍拒绝',
+  decideExecution({ argv: execBase, env: envWithAck(), target: execTarget({ database: 'prh_s06' }) }),
+  'DBNAME_NOT_ALLOWED',
+)
+checkRefuse('执行模式：argv 为 null 按 ARG_MISSING 拒绝', decideExecution({ env: envWithAck(), target: execTarget() }), 'ARG_MISSING')
+check(
+  '执行模式：判定结果的键集合与既有决策一致（不新增授权字段）',
+  Object.keys(safe(decideExecution({ argv: execBase, env: envWithAck(), target: execTarget() }))),
+  DECISION_KEYS,
+)
+check(
+  '执行模式：parseExecutionArgs 取出全部取值参数',
+  [
+    parseExecutionArgs(execBase)['run-id'],
+    parseExecutionArgs(execBase)['pg-major'],
+    parseExecutionArgs(execBase).cluster,
+    parseExecutionArgs(execBase).database,
+  ],
+  ['run1', '16', 'prhs06', 'prh_pgtest_s06'],
+)
+check('执行模式的 describeDecision 不含口令形态文本', describeDecision(decideExecution({ argv: execBase, env: envWithAck(), target: execTarget() })).includes('***'), false)
 
 console.log('')
 console.log(total - failed + '/' + total + ' checks passed')

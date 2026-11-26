@@ -140,16 +140,18 @@ try {
   )
 
   // ---------------------------------------------------------------- 结构：runner 支撑声明
-  check('SPEC 声明 runner 暂不支持双会话', SPEC.runnerSupport.supported === false)
+  check('SPEC 声明 runner 已支持双会话（执行器入库）', SPEC.runnerSupport.supported === true)
   check(
-    'SPEC 给出最小 runner 扩展方案（≥4 条，且含会话原语与双会话编排）',
+    'SPEC 给出执行器组成（≥4 条，且含会话原语与双会话编排）',
     SPEC.runnerSupport.minimalExtension.length >= 4 &&
       /session\.mjs/.test(SPEC.runnerSupport.minimalExtension.join('\n')) &&
       /dual\.mjs/.test(SPEC.runnerSupport.minimalExtension.join('\n')),
   )
   check(
-    'SPEC 声明本轮未实现 runner 扩展、--plan 行为不变',
-    /未实现/.test(SPEC.runnerSupport.notInThisRound) && /--plan/.test(SPEC.runnerSupport.notInThisRound),
+    'SPEC 声明执行仍受闸门与范围约束、--plan 行为不变',
+    /闸门|受闸门/.test(SPEC.runnerSupport.notInThisRound) &&
+      /--plan/.test(SPEC.runnerSupport.notInThisRound) &&
+      /不变/.test(SPEC.runnerSupport.notInThisRound),
   )
 
   // ---------------------------------------------------------------- 结构：禁止项与停止策略
@@ -328,10 +330,10 @@ try {
   check('stopPolicy 含"身份声明异常即停止"', SPEC.stopPolicy.some((s) => /身份声明异常/.test(s)))
   check('stopPolicy 含"把改 claim 当依据 → 退回审查"', SPEC.stopPolicy.some((s) => /claim/.test(s) && /审查/.test(s)))
 
-  // ---------------------------------------------------------------- 纪律：本轮不产生 L2
+  // ---------------------------------------------------------------- 纪律：SPEC 不承载执行结论
   check(
     'SPEC 未声明任何已执行结论（无 L2 证据字样）',
-    !/已执行|PASS（真实/.test(JSON.stringify(SPEC.runnerSupport)) && SPEC.runnerSupport.supported === false,
+    !/已执行|PASS（真实/.test(JSON.stringify(SPEC.runnerSupport)) && SPEC.runnerSupport.supported === true,
   )
   const specSource = await read('./pg/scenarios/06-dual-user.mjs')
   const importLines = specSource.match(/^import .*$/gm) ?? []

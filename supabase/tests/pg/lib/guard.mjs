@@ -7,13 +7,15 @@
 //   - 不起子进程、不建立连接、不执行语句
 //
 // 阶段 P1 的血缘声明（必须与实现一起引用）：
-//   1. 本阶段**不具备真实执行能力**，`REAL_EXECUTION_SUPPORTED` 恒为 false。
-//   2. 不存在任何「放行真实执行」的返回值：最宽的结果是 `mode='preflight'`，
-//      意思只是「环境与目标没有触发拒绝规则」，**不是授权**，也不是「可以执行」。
-//   3. `--plan` / `--help` 是计划模式与帮助模式，**绝不放行执行意图**：
-//      把它们交给前置检查函数会被明确拒绝（`MODE_NOT_EXECUTABLE`）。
-//   4. `runner.mjs` 未引用本文件；闸门尚未接入任何执行路径（接线属于阶段 P2）。
-//      因此「单元测试全绿」只证明判定逻辑正确，**不能**表述为「runner 已受闸门保护」。
+//   1. 本文件仍是**纯判定层**：不读 process.env、不读文件、不起子进程、不建连接。
+//   2. `REAL_EXECUTION_SUPPORTED` 现在为 true —— 含义是「仓库内**存在**真实执行入口
+//      （S06 双会话）」，**不是**「任何环境下都能跑」：真实执行仍必须逐项通过
+//      参数 / 环境 / 目标 / 确认标记四道闸门（见 decideExecution）。
+//   3. `decidePreflight()` 的结论**仍然不是授权**：`PREFLIGHT_IS_AUTHORIZATION` 恒为 false。
+//   4. `--plan` / `--help` 是计划模式与帮助模式，**绝不放行执行意图**：
+//      把它们交给执行闸门会被明确拒绝（`MODE_NOT_EXECUTABLE`）。
+//   5. 计划模式（`--plan`）仍然保持零连接 / 零子进程 / 零语句，这一点由 runner 的
+//      `plan_only=1 connections=0 subprocesses=0 statements=0` 输出与 L0 断言共同锁定。
 //
 // 输入契约（异常安全）：
 //   - 所有公开判定函数的输入约定为「普通对象 / 普通数组 + 原始值」。
@@ -29,9 +31,12 @@
 export const EXIT_ALLOW = 0
 export const EXIT_REFUSE = 2
 
-// ---- 阶段能力开关（P1 恒为 false） ----
+// ---- 阶段能力开关 ----
+//
+// true = 仓库内存在真实执行入口（S06 双会话）。它**不**表示「闸门已通过」，
+// 也不表示「当前环境允许执行」；放行与否只看 decideExecution() 的逐项判定。
 
-export const REAL_EXECUTION_SUPPORTED = false
+export const REAL_EXECUTION_SUPPORTED = true
 
 // 预检查结果**不是**授权。P2 不得以 decidePreflight().ok 作为启动任何数据库
 // 操作的依据；真实执行入口必须在 P2 另行设计，并对参数、环境、目标与授权条件
@@ -177,7 +182,7 @@ const refuse = (mode, reason, detail) =>
 const guarded = (mode, decide) => {
   try {
     return decide()
-  } catch (error) {
+  } catch {
     return refuse(mode, 'INPUT_INVALID', 'redacted')
   }
 }
@@ -361,6 +366,126 @@ export const decidePreflight = (input) =>
     return allow('preflight')
   })
 
+// ---- 闸门 7：执行意图（S06 双会话） ----
+//
+// 与 `--plan` / `--help` 严格分离：执行意图必须显式 `--execute` 且带一个受支持的
+// `--scenario=<ID>`；唯一允许的附加参数是 `--report-dir=<路径>`。其它任何参数一律拒绝。
+// 本闸门只判定"参数形态 + 环境 + 目标 + 确认标记"，**不**做任何连接。
+
+export const EXECUTION_FLAG = '--execute'
+export const SCENARIO_PREFIX = '--scenario='
+export const REPORT_DIR_PREFIX = '--report-dir='
+export const EXECUTION_SCENARIOS = ['S06']
+
+// 执行模式的取值型参数：每个最多一次、值不得为空。目标三元组（port / database）
+// 仍要再过 decideTarget()，这里只做形态与重复性检查。
+export const EXECUTION_OPTION_PREFIXES = [
+  SCENARIO_PREFIX,
+  REPORT_DIR_PREFIX,
+  '--pg-major=',
+  '--port=',
+  '--database=',
+  '--cluster=',
+  '--data-dir=',
+  '--marker=',
+  '--run-id=',
+  '--wsl-distro=',
+]
+
+export const parseExecutionArgs = (argv) => {
+  const options = {}
+  for (const arg of argv) {
+    const prefix = EXECUTION_OPTION_PREFIXES.find((candidate) => typeof arg === 'string' && arg.startsWith(candidate))
+    if (!prefix) continue
+    options[prefix.slice(0, -1).replace(/^--/, '')] = arg.slice(prefix.length)
+  }
+  return options
+}
+
+export const decideExecutionArgs = (argv) =>
+  guarded('execute', () => {
+    if (!Array.isArray(argv) || argv.length === 0) {
+      return refuse('execute', 'ARG_MISSING', null)
+    }
+
+    const execFlags = argv.filter((arg) => arg === EXECUTION_FLAG)
+    if (execFlags.length === 0) {
+      return refuse('execute', 'EXECUTE_FLAG_MISSING', null)
+    }
+    if (execFlags.length > 1) {
+      return refuse('execute', 'EXECUTE_FLAG_DUPLICATE', null)
+    }
+
+    const seen = new Set()
+    for (const arg of argv) {
+      if (arg === EXECUTION_FLAG) continue
+      if (typeof arg !== 'string') {
+        return refuse('execute', 'ARG_UNKNOWN', 'argument')
+      }
+      const prefix = EXECUTION_OPTION_PREFIXES.find((candidate) => arg.startsWith(candidate))
+      if (!prefix) {
+        return refuse('execute', 'ARG_UNKNOWN', 'argument')
+      }
+      if (seen.has(prefix)) {
+        return refuse('execute', 'ARG_DUPLICATE', 'argument')
+      }
+      seen.add(prefix)
+      if (arg.slice(prefix.length).length === 0) {
+        return refuse('execute', 'ARG_VALUE_EMPTY', 'argument')
+      }
+    }
+
+    const options = parseExecutionArgs(argv)
+    if (options.scenario === undefined) {
+      return refuse('execute', 'SCENARIO_MISSING', null)
+    }
+    if (!EXECUTION_SCENARIOS.includes(options.scenario)) {
+      return refuse('execute', 'SCENARIO_NOT_SUPPORTED', 'scenario')
+    }
+    if (options.port !== undefined && !/^[0-9]{4,5}$/.test(options.port)) {
+      return refuse('execute', 'PORT_NOT_INTEGER', 'port')
+    }
+    if (options['pg-major'] !== undefined && !/^1[6-9]$/.test(options['pg-major'])) {
+      return refuse('execute', 'PG_MAJOR_INVALID', 'pg-major')
+    }
+
+    return allow('execute')
+  })
+
+// 执行闸门：参数 → 环境 → 目标 → 确认标记（顺序固定，与 decidePreflight 同一套子判定）。
+// ok=true / mode='execute' 只代表"四道闸门全部通过"，仍须调用方传入真实目标并自行承担执行。
+export const decideExecution = (input) =>
+  guarded('execute', () => {
+    const options = input === null || typeof input !== 'object' ? {} : input
+    const { argv = null, env = {}, target = null } = options
+
+    if (argv === null) {
+      return refuse('execute', 'ARG_MISSING', null)
+    }
+
+    const argsDecision = decideExecutionArgs(argv)
+    if (!argsDecision.ok) {
+      return argsDecision
+    }
+
+    const envDecision = decideEnvironment(env)
+    if (!envDecision.ok) {
+      return envDecision
+    }
+
+    const targetDecision = decideTarget(target)
+    if (!targetDecision.ok) {
+      return targetDecision
+    }
+
+    const ackDecision = decideAck(env)
+    if (!ackDecision.ok) {
+      return ackDecision
+    }
+
+    return allow('execute')
+  })
+
 // 把判定结果压成一行，供日志与后续报告使用（同样是纯函数）。
 // 返回类型恒为字符串：内部异常一律收敛为 'INPUT_INVALID'，不返回判定对象。
 export const describeDecision = (decision) => {
@@ -375,7 +500,7 @@ export const describeDecision = (decision) => {
 
     const detail = decision.detail === null || decision.detail === undefined ? '' : ' · detail=' + String(decision.detail)
     return 'REFUSE · mode=' + decision.mode + ' · reason=' + String(decision.reason) + detail
-  } catch (error) {
+  } catch {
     return 'INPUT_INVALID'
   }
 }

@@ -692,21 +692,23 @@ export const SPEC = {
     '第 9 条：任何人把「客户端改 claim」当成 S06 的失败或通过依据 → 停止并退回审查：该问题属 API 信任链路，不在本场景范围。',
   ],
   runnerSupport: {
-    supported: false,
+    supported: true,
     reason:
-      'runner 当前只有 `--plan` 模式（runner.mjs: PLAN_ONLY = true；guard.mjs: REAL_EXECUTION_SUPPORTED = false），' +
-      '且没有任何"多会话"概念：它不建立连接、不起子进程、不持有两条并行会话。',
+      '执行器已入库：runner.mjs 新增受 `guard.decideExecution()` 约束的 `--execute` 模式；' +
+      '会话原语在 `lib/session.mjs`，双会话编排在 `lib/dual.mjs`，脱敏报告在 `lib/report.mjs`。' +
+      '`--plan` 仍是零连接 / 零子进程 / 零语句的计划模式，两种模式互不放行。',
     minimalExtension: [
-      '1) 执行开关：新增受 guard 约束的执行决策（复用 `decidePreflight` + `PRH_PGTEST_ACK=yes`），' +
-        '在 P8/P9 授权前保持 `REAL_EXECUTION_SUPPORTED=false`，本场景继续按 SPEC 运行。',
-      '2) 会话原语：`lib/session.mjs` —— 以 child_process.spawn 起 `psql`，按身份注入 PGHOST/PGPORT/PGDATABASE/PGPASSFILE，' +
-        '逐条发送 SQL，收集 {stdout, stderr, exitCode, errcode}；**每个身份一个进程**，不共享 GUC。',
-      '3) 双会话编排：`lib/dual.mjs` —— 声明 `sessions: {A,B,O}` 与有序步骤，支持"同一步在两会话分别执行"与' +
-        '"两侧结果一起断言"；断言计数沿用 STATS_RULES 四项分项。',
-      '4) 结果格式：每步落 `{step, identity, sql, exitCode, errcode, message}`，供报告直接引用；不引入新依赖、不改现有 --plan 输出。',
+      '1) 执行开关（已实现）：`--execute --scenario=S06` 必须同时通过参数 / 环境 / 目标 / 确认标记四道闸门；' +
+        '目标限定 loopback + 55500–55599 专段端口 + `prh_pgtest_` 前缀库，且必须 `PRH_PGTEST_ACK=yes`。',
+      '2) 会话原语（已实现）：`lib/session.mjs` —— spawn `psql`，按身份注入 PGHOST/PGPORT/PGDATABASE/PGPASSFILE，' +
+        '逐条发送 SQL 并收集 {stdout, stderr, exitCode, errcode}；**每个身份一个进程**，不共享 GUC。',
+      '3) 双会话编排（已实现）：`lib/dual.mjs` —— G1/G2/G3 身份闸门 + E0–E18 有序步骤 + 28 条断言逐条归档；' +
+        'A/B 每个步骤在自己的连接里重新声明 claim 并当场自证（session_user / current_user / auth.uid()）。',
+      '4) 结果格式（已实现）：`lib/report.mjs` 输出脱敏 md + json，含 gates / assertions[28] / counts / residue / state_after / teardown / lifecycle_ending。',
     ],
     notInThisRound:
-      '本轮只交付 SPEC 与本地产物；上述 1)–4) 未实现，`npm run test:pg -- --plan` 行为保持不变。',
+      '执行器已实现，但真实执行仍受闸门、环境与授权约束：`npm run test:pg -- --plan` 的零连接 / 零子进程 / 零语句行为不变；' +
+      'Supabase 托管环境不在范围内；JWT 验签、PostgREST claims 注入顺序、service_role API 路径仍不属于本场景。',
   },
 }
 

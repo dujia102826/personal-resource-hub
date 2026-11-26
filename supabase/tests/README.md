@@ -16,7 +16,7 @@
 | **L0** | 纯逻辑测试 | `npm run test:unit` | 无数据库（纯函数 / 前端逻辑） | 仅对自身范围有效 |
 | **L1** | PGlite 内存库测试 | `npm run test:db` / `npm run test:db:all` | PGlite 内存实例（**会话恒为 superuser**） | **不能**作为角色 / ACL / definer 的安全证据 |
 | **L2** | 真实 PostgreSQL 测试 | `npm run test:pg`（阶段 P0 仅 `--plan`） | 真实 PostgreSQL 实例（尚未配置目标） | 可实现的安全证据来源，通过后才成立 |
-| **L3** | PostgreSQL 16 兼容性测试 | `npm run test:pg -- --pg16`（未实现） | 真实 PostgreSQL 16 实例 | PG16 结论的**唯一**来源 |
+| **L3** | PostgreSQL 版本矩阵（16 / 17） | `npm run test:pg -- --execute --scenario=S06 --pg-major=16 \\| 17 …` | 一次性隔离实例（自建集群） | 版本结论的**唯一**来源；两份报告须带同一本地补丁 SHA |
 | **L4** | Supabase 真实环境测试 | 无入口（需单独授权） | 真实 Supabase 项目 | 生产验收的**唯一**来源 |
 
 ### 1.2 编号约定（三套编号互不混用）
@@ -39,8 +39,8 @@
 | `P3` | 提权复现、CASCADE 清理 | `S02`, `S03` | 未开始 |
 | `P4` | 回滚验证 | `S04` | 未开始 |
 | `P5` | 记账修复真实 PG 复验 | `S05` | 未开始 |
-| `P6` | 双用户隔离 | `S06` | SPEC ONLY：脚本 + L0 自洽性套件已交付（2026-11-25）；真实双会话未执行 |
-| `P7` | PostgreSQL 16 兼容性 | `S01`–`S06`（子集） | 阻塞：缺 PG16 环境 |
+| `P6` | 双用户隔离 | `S06` | **执行器已入库**（`lib/session.mjs` + `lib/dual.mjs` + `lib/report.mjs` + `--execute` 闸门）；真实双会话在自建隔离实例上执行，逐条断言随脱敏报告归档 |
+| `P7` | PostgreSQL 版本矩阵（16 / 17） | `S01`–`S06`（子集） | PG16 与 PG17 各一套自建一次性实例，同一本地补丁 SHA 各跑一次 |
 | `P8` | `verify_security.sql` 更新与核对 | — | 仅规划 |
 | `P9` | CI 接入与自动化 | — | 仅规划 |
 
@@ -86,7 +86,7 @@
 
 **影响面**：`supabase/tests/pg/runner.mjs` 中 S04 的 `goal` 与 `deviation` 字段；本节的表述。**不改**任何 Migration、rollback SQL、场景执行身份或断言数量。
 
-**场景脚本现状**：`S02`–`S06` 的 PLAN ONLY 脚本均已就位（`supabase/tests/pg/scenarios/`）；S04 / S05 的等价步骤已由人工 psql 批次在真实集群执行；S02 / S03 / **S06 未在真实集群执行**（S06 的双会话执行需 P6 单独授权，见 §1.9）。
+**场景脚本现状**：`S02`–`S06` 的 PLAN ONLY 脚本均已就位（`supabase/tests/pg/scenarios/`）；S04 / S05 的等价步骤已由人工 psql 批次在真实集群执行；S02 / S03 仍未在真实集群执行；**S06 已由本轮入库的执行器在自建一次性实例上执行**（见 §1.9）。
 
 ### 1.6 S03 的 B1 执行身份修订（2026-11-25 裁定）
 
@@ -145,10 +145,11 @@
 
 ---
 
-### 1.9 P6 / S06 双用户隔离场景（2026-11-25 交付；同日第二轮审查修订，SPEC ONLY）
+### 1.9 P6 / S06 双用户隔离场景（2026-11-25 交付 SPEC；执行器已入库，可在隔离实例上真实执行）
 
-**交付物**：`supabase/tests/pg/scenarios/06-dual-user.mjs`（19 步 / 28 条断言）+ L0 套件
-`supabase/tests/dual_user_spec.test.mjs`（105 项，已接入 `npm run test:unit`）。
+**交付物（三件）**：`supabase/tests/pg/scenarios/06-dual-user.mjs`（19 步 / 28 条断言 SPEC）+ L0 套件
+`supabase/tests/dual_user_spec.test.mjs`（105 项，已接入 `npm run test:unit`）+ 执行器
+（`pg/lib/session.mjs` 会话原语、`pg/lib/dual.mjs` 编排与断言归档、`pg/lib/report.mjs` 脱敏报告）。
 
 **身份路径（写死，唯一允许）**：`psql -U authenticator`（LOGIN / NOINHERIT / NOSUPERUSER）→ `set role authenticated`
 → `set_config('request.jwt.claim.sub', <uuid>, false)`。依据全部来自源码：`auth.uid()` 读 `request.jwt.claim.sub`
@@ -192,15 +193,34 @@ RPC 无主体入参且返回主体 = 可信 `auth.uid()`（R5d）。**authentica
 **证据等级**：目标 L2。本轮**没有任何 L2 证据**——`dual_user_spec.test.mjs` 是 L0（纯静态），
 它只证明"SPEC 与源码一致、SPEC 自身闭合"，不证明隔离成立。
 
-**runner 缺口（最小扩展方案，本轮未实现）**：runner 只有 `--plan`（`PLAN_ONLY=true`；
-`guard.mjs` 的 `REAL_EXECUTION_SUPPORTED=false`），没有"会话"概念。要跑 S06 需要：
-`lib/session.mjs`（按身份 spawn `psql`、逐条投递、回收 `{exitCode, errcode, message}`）+
-`lib/dual.mjs`（A/B 两会话有序编排、两侧结果一起断言）+ 受 guard 约束的执行开关 + 每步结构化结果落盘。
-方案文本在 `06-dual-user.mjs` 的 `runnerSupport` 字段；`--plan` 输出保持不变（`scenarios_spec_only` 由 4 → 5）。
+**执行器（已入库，与 `--plan` 互不放行）**：
 
-**执行前置（下一轮所需，本轮未验证）**：`authenticator` 的口令不在仓库里（bootstrap 明确不设口令，
-只由操作者用 psql 的 `password` 元命令注入），且 `pg_hba` 必须允许 `127.0.0.1` 口令认证；
-另需 0005 处于**应用态**（当前集群为回滚态）。
+| 组件 | 职责 |
+| --- | --- |
+| `pg/lib/session.mjs` | 按身份起独立 `psql` 进程（`sudo -u postgres` 走 socket；`authenticator` / `prh_migrator` 走 127.0.0.1 + SCRAM，口令只经 0600 的 `PGPASSFILE`），回收 `{exitCode, errcode, rows, tags}` |
+| `pg/lib/dual.mjs` | G1/G2/G3 身份闸门 → bootstrap → 0001–0005 → bootstrap post-0005 → E0–E18 → 残留/状态复核 → G4 → 拆除；28 条断言逐条归档 |
+| `pg/lib/report.mjs` | 生成脱敏 `s06-report.md` + `s06-report.json`（含 gates / assertions[28] / counts / residue / teardown / lifecycle_ending / out_of_scope） |
+| `runner.mjs` | `--execute --scenario=S06`：先过 `guard.decideExecution()` 四道闸门（参数 / 环境 / 目标 / ACK），再交给 `dual.mjs` |
+
+**端口与版本口径（两处易错点，已写死）**：
+- 端口核验用 `current_setting('port')::int`；socket 连接下 `inet_server_port()` 返回 `NULL`，用它会把正常实例判成失败。
+- 版本按大版本匹配：`server_version_num / 10000` → 16 / 17（`160016` → 16，`170012` → 17），同时记录精确值。
+
+**收尾矩阵（失败也要分类，不许"跑完就拆"）**：
+
+| lifecycle_ending | 退出码 | 现场 |
+| --- | --- | --- |
+| `PASS_CLEANED` | 0 | 28 PASS / 0 FAIL / 0 SKIP，且 `pg_dropcluster` 成功后集群确已消失 |
+| `HARD_STOP_RETAINED` | 90 | 命中隔离失败类断言（R2/R3/R5a/R5b/R6b/R7a/R7b 等）→ 立即停止、保留实例 |
+| `INFRA_ABORTED_CLEANED` / `_RETAINED` | 91 | 闸门或环境自证失败；**只有**独立核对五项归属通过才允许拆除，否则保留现场 |
+| `FAIL_RETAINED` / `PASS_TEARDOWN_FAILED` | 92 | 断言未全过，或删除动作失败 |
+
+拆除前必须独立复核**五项**：本轮创建记录（集群名）、版本、名称、数据目录、RUNID 标记文件内容；任一不符即拒绝拆除。
+`--plan` 的输出结构与零连接 / 零子进程 / 零语句性质保持不变，只把计数改成按注册表与磁盘双向核对后的真实值。
+
+**执行前置**：`authenticator` 的口令不在仓库里（bootstrap 明确不设口令）；执行器在**本轮自建的一次性集群**上临时设口令，
+只写进 WSL 侧 `/tmp` 的 0600 `PGPASSFILE`，收尾随集群一起删除，不落仓库、不进日志、不进报告。
+`pg_hba` 必须允许 `127.0.0.1` 口令认证；0005 必须处于**应用态**（G3 复核 `reverted_at IS NULL`）。
 
 ---
 
@@ -380,7 +400,8 @@ supabase/verify_security.sql          补 0004 / 0005 段（阶段 P8，仅规�
 
 **阶段 P8、P9 仅列入规划，不代表已授权实施**；本轮（阶段 P1）只交付安全闸门纯函数与单元测试。
 
-安全闸门（阶段 P1）已实现七类拒绝：参数白名单与重复检测、42 个 libpq / 平台环境变量黑名单、主机白名单（loopback 字面量或绝对 socket 路径）、端口保留表与专用区间、库名前缀白名单（`prh_pgtest_*`）、显式 ACK、模式语义（`--plan` / `--help` 不是执行模式，`MODE_NOT_EXECUTABLE`）。**这些判定目前只被单元测试调用，尚未被 `runner.mjs` 使用**（接线属于阶段 P2）；P1 的 `REAL_EXECUTION_SUPPORTED` 恒为 `false`。
+安全闸门（阶段 P1）已实现七类拒绝：参数白名单与重复检测、42 个 libpq / 平台环境变量黑名单、主机白名单（loopback 字面量或绝对 socket 路径）、端口保留表与专用区间、库名前缀白名单（`prh_pgtest_*`）、显式 ACK、模式语义（`--plan` / `--help` 不是执行模式，`MODE_NOT_EXECUTABLE`）。`REAL_EXECUTION_SUPPORTED` 现为 `true`，含义是"仓库内**存在**真实执行入口"，**不是**"任何环境下都能跑"：真实执行还必须逐项通过
+`decideExecution()` 的参数 / 环境 / 目标 / ACK 四道闸门，且 `PREFLIGHT_IS_AUTHORIZATION` 恒为 `false`。
 
 ---
 

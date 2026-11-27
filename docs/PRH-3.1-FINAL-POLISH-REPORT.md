@@ -1,14 +1,45 @@
-# PRH 3.1 · FINAL POLISH 报告
+# PRH 3.1 · FINAL POLISH + 封存报告
 
 - 报告生成：2026-11-27（Asia/Shanghai）
 - 仓库：`C:\Windows\Temp\prh\p10\verify`（干净 clone，非原工作区）
 - 分支：`feature/prh-3.1-ui`（仅本地，**未 push、未开 PR、未改远端与 master**）
-- 本轮起点 HEAD：`170d351654a6a5abee816b5b8ba84f412bcd446b`
-- 代码最终提交：`0e1062184d958be36cefe8d55e211a6064e2009a`
-- 交付最终 HEAD：`docs(PRH 3.1 FINAL POLISH 报告)` 提交（本文件所在提交，`git log -1` 读取确切 SHA）
-- 结论：7 项小修全部完成，build / lint / UI 专项 / 视觉审计全部通过；未触碰数据库、RPC、RLS、Migration、生产 Supabase 与真实密钥
+- 起点 HEAD：`170d351654a6a5abee816b5b8ba84f412bcd446b`
+- 小修代码提交：`0e1062184d958be36cefe8d55e211a6064e2009a`（14 文件）
+- 封存代码提交：`d1c606fa99b4e51fb15c75d90e2d2dd992d42a07`（2 文件，+115 / −1，见 §0.2）
+- 封存报告提交：本文件所在提交，即**分支最终 HEAD**，用 `git log -1` 读取确切 SHA（同时写入交付包 `HEAD.txt`）
+- 结论：7 项小修 + 1 项封存补强（visibility 排除）全部完成，5 条指定命令全部通过；未触碰数据库、RPC、RLS、Migration、生产 Supabase 与真实密钥
 
 ---
+
+## 0. 本轮封存补强（在已验收代码之上）
+
+### 0.1 `collectFocusable()` 增加 `visibility` 排除
+
+`visibility: hidden` 与 `visibility: collapse` 的元素**仍然保留布局盒**（`getClientRects().length > 0`），旧的「零布局盒」判断无法排除它们，会把隐藏按钮当作焦点循环的首/末元素。现在读取计算样式显式排除：
+
+```ts
+// display:none / 零尺寸元素没有布局盒
+if (node.getClientRects().length === 0) return false
+// visibility: hidden / collapse 有布局盒但不可见，也不参与焦点
+const visibility = window.getComputedStyle(node).visibility
+if (visibility === 'hidden' || visibility === 'collapse') return false
+```
+
+### 0.2 新增 3N 测试组（5 项），并做负向对照
+
+| 断言 | 内容 |
+| --- | --- |
+| 3N-1 | `visibility:hidden` 探针 `getClientRects().length = 1`、计算值 `hidden`（证明布局判断不足以排除） |
+| 3N-2 | `visibility:collapse` 探针计算值为 `collapse`（Chrome 实测），被识别为隐藏语义 |
+| 3N-3 | 隐藏探针存在时，在末尾可见元素上按 Tab 被拦截并回卷到「关闭弹窗」，未落到探针 |
+| 3N-4 | 同一场景连续 3 次回卷，每次都 `prevented=true` 且落点是真实首个控件 |
+| 3N-5 | 清理探针后，Tab / Shift+Tab 交替 8 次，焦点只在「关闭弹窗 / 保存资源」之间循环，从不落到 BODY |
+
+**负向对照**：临时移除 `visibility` 两行判断后重跑，3N-3 与 3N-4 双双 FAIL（`prevented=false`，隐藏探针被当作末元素），恢复后 111/111 通过 —— 证明这两条断言真正锁定该缺陷，而不是恒真。
+
+### 0.3 测试环境对齐
+
+`tests/ui/lifecycle.test.mjs` 增加 `Emulation.setFocusEmulationEnabled`：headless 页面默认无焦点，`focus()` 不派发 focus 事件；开启后弹窗的 `focusin` / `focusout` 焦点收口逻辑才被真实覆盖。
 
 ## 1. 逐项完成情况
 
@@ -19,28 +50,39 @@
 | 3 | 清理重复退出入口 | ✅ | 删除「身份认证」行内的退出按钮，该行改为显示认证来源（`Supabase Auth` / `—`）；只保留卡片底部唯一「退出登录」入口 |
 | 4 | 侧栏退出不再静默吞错 | ✅ | `Sidebar` 不再直接调用 `signOut()` 并 `.catch(() => undefined)`，改为接收 `onSignOut`；`Workspace.handleSignOut` 已捕获异常并 `showToast(..., 'error')`，与「我的」页共用同一流程 |
 | 5 | 标签筛选覆盖全部标签 | ✅ | 资源页标签区新增「全部标签 · N」独立入口（`aria-expanded` + `aria-controls`），展开后列出**全部**标签及使用次数；前 12 个仍作为快捷 chip；选中的非高频标签在收起后固定显示，不会出现「筛选中但看不到条件」 |
-| 6 | Modal 焦点用实际可聚焦元素 | ✅ | 焦点集合改为 `collectFocusable()`：`matches(':disabled')`（覆盖 disabled fieldset 后代）、`tabIndex < 0`、`aria-hidden="true"` 祖先、`[inert]` 祖先、`getClientRects().length === 0`；焦点掉出弹窗（控件被禁用）时自动收回；Tab / Shift+Tab 对「焦点已在弹窗之外」也成立 |
+| 6 | Modal 焦点用实际可聚焦元素 | ✅ | 焦点集合改为 `collectFocusable()`：`matches(':disabled')`（覆盖 disabled fieldset 后代）、`tabIndex < 0`、`aria-hidden="true"` 祖先、`[inert]` 祖先、`getClientRects().length === 0`、**`visibility: hidden / collapse`（本轮封存补强）**；焦点掉出弹窗（控件被禁用）时自动收回；Tab / Shift+Tab 对「焦点已在弹窗之外」也成立 |
 | 7 | 补交三份视觉审计脚本 | ✅ | 新增 `scripts/visual/audit.mjs`、`interaction.mjs`、`shots.mjs`，路径与 CDP/APP 地址可用 `VISUAL_CDP` / `VISUAL_APP` / `VISUAL_OUT` 覆盖，默认输出 `artifacts/visual/`；`package.json` 增加 `visual:audit` / `visual:interaction` / `visual:shots` |
 
-## 2. 差异统计（`git diff 170d351..HEAD`）
+## 2. 差异统计（区分两种口径）
+
+### 2.1 小修代码提交 `0e10621`（不含封存补强、不含报告）
 
 ```
- .gitignore                         |   3 +
- package.json                       |   5 +-
- public/favicon.svg                 |  36 ++++-
- scripts/visual/audit.mjs           | 263 +++++++++++++++++++++++++++++++
- scripts/visual/interaction.mjs     | 308 +++++++++++++++++++++++++++++++++++++
- scripts/visual/shots.mjs           | 178 +++++++++++++++++++++
- src/app/Workspace.tsx              |   1 +
- src/components/layout/AppShell.tsx |  10 +-
- src/components/layout/Sidebar.tsx  |  12 +-
- src/components/ui/Modal.tsx        | 109 +++++++++++--
- src/config/project.ts              |   2 +-
- src/pages/ResourcesPage.tsx        |  70 ++++++++-
- src/pages/SettingsPage.tsx         |  13 +-
- tests/ui/lifecycle.test.mjs        |  80 ++++++++++
- 14 files changed, 1046 insertions(+), 44 deletions(-)
+14 files changed, 1046 insertions(+), 44 deletions(-)
 ```
+
+明细：`.gitignore`、`package.json`、`public/favicon.svg`、`scripts/visual/{audit,interaction,shots}.mjs`（3 个新增）、`src/app/Workspace.tsx`、`src/components/layout/{AppShell,Sidebar}.tsx`、`src/components/ui/Modal.tsx`、`src/config/project.ts`、`src/pages/{ResourcesPage,SettingsPage}.tsx`、`tests/ui/lifecycle.test.mjs`。
+
+### 2.2 封存代码提交（本轮新增，2 文件）
+
+```
+ src/components/ui/Modal.tsx  |   8 +++-
+ tests/ui/lifecycle.test.mjs  | 108 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 115 insertions(+), 1 deletion(-)
+```
+
+### 2.3 完整补丁 `git diff 170d351..<最终 HEAD>`（代码 + 报告）
+
+| 口径 | 文件数 | 行数 | 命令 |
+| --- | --- | --- | --- |
+| 小修代码提交 `0e10621` | 14 | +1046 / −44 | `git show --shortstat 0e10621` |
+| 封存代码提交 `d1c606f` | 2 | +115 / −1 | `git show --shortstat d1c606f` |
+| **代码合计（去重，两个提交涉及同 2 个文件重叠）** | **14** | **+1160 / −44** | `git diff --shortstat 170d351..d1c606f -- . ':(exclude)docs'` |
+| 文档（本报告） | 1 | 随本报告篇幅变化 | `git diff --shortstat 170d351..<最终 HEAD> -- docs` |
+| **完整补丁（170d351 → 最终 HEAD）** | **15** | 代码 1160 + 报告行数 | `git diff --shortstat 170d351..<最终 HEAD>` |
+
+> 口径说明：旧版本报告里的「14 文件」指 §2.1 的小修代码提交（`0e10621`）口径，不包含封存补强与报告本身。
+> 完整补丁固定为 **15 个路径 = 14 个代码文件 + 1 个报告文件**；代码行数合计 **+1160 / −44**，报告行数随篇幅变化，可用上表命令现场复核。`docs/PRH-3.1-FINAL-POLISH-REPORT.md` 由报告提交写入，任何代码提交都不会包含它。
 
 未改动：`src/services/**`、`supabase/**`（含 Migration / RPC / RLS / 测试）、`docs/setup.md`、`.github/workflows/*`、认证与创建资源业务逻辑。
 
@@ -78,7 +120,7 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
 | --- | --- | --- |
 | `npm run build` | 0 | 通过（`tsc -b && vite build`） |
 | `npm run lint` | 0 | **0 warning / 0 error** |
-| `npm run test:ui` | 0 | **106/106**（原 98 项 + 新增 3M 组 8 项），console errors **0** |
+| `npm run test:ui` | 0 | **111/111**（原 98 项 + 3M 组 8 项 + 3N 组 5 项），console errors **0** |
 | `npm run visual:audit` | 0 | 360/768/1440 × 浅/深 共 6 组：文本对比度失败 0、图标对比度失败 0、<44px 触摸目标 0、横向溢出 0 |
 | `npm run visual:interaction` | 0 | **16/16**（主题持久化、首屏 data-theme、三态单选、弹窗焦点/键盘/遮罩、焦点归还、Toast 播报、底栏 aria、reduced-motion） |
 
@@ -120,8 +162,8 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
 | `src/components/layout/AppShell.tsx` | `0e8999c51dfde68e5010a7cf4a0161d173f9e8fb72d2d1286b1574ce10033184` | 1 710 |
 | `src/app/Workspace.tsx` | `20262b6dccdbe83e89d424e14e6b9b1860b8a48de96c573740a7f55f6fabbed9` | 19 501 |
 | `src/pages/ResourcesPage.tsx` | `688796606a6be4ce43d6124583dd7c250c4e4c6b45c28b601efafdd00566ab1e` | 11 068 |
-| `src/components/ui/Modal.tsx` | `e4e5986e09d6e6b477dbcdf0a664ece709f11c7e121d48129a538f405c3cc875` | 9 443 |
-| `tests/ui/lifecycle.test.mjs` | `19e603dca6c7f776cfd22a5b939675b56ff3f2a72ab3636f506e1035b6c13e7d` | 28 016 |
+| `src/components/ui/Modal.tsx` | `d8261d553dae1de464586b52a7ede485e1acf2579fb2248deecd9cd2ee42da39` | 9 831 |
+| `tests/ui/lifecycle.test.mjs` | `81b8cc25655670142c12f12c7e4a6de18f059a9334041cef1a362c86bb5b481e` | 32 901 |
 | `scripts/visual/audit.mjs` | `af64be6e858360cd5e8850902b746fa38d93c598d128677b67b7ffac0769871f` | 10 009 |
 | `scripts/visual/interaction.mjs` | `96cc43316153eb3c351e615e27faa4670c2ca806d7796d870442daa2d6af20a8` | 12 025 |
 | `scripts/visual/shots.mjs` | `4910e487cee98bf0e5a021a25cec501de475862875d86907489a985bb7010456` | 6 134 |
@@ -132,7 +174,7 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `artifacts/visual/audit.json` | `4bc6194a8502482ada6ca712c2ba8b3bfd2245badb0896ddc5235cc26753a37a` |
+| `artifacts/visual/audit.json` | `6a6b8154949bb0910fecea89e7c7c2d1285a7010d2b1460ee46db44bdf1b9616` |
 | `artifacts/visual/interaction-report.json` | `8a22e5c599d450e34774e94c1005a3675b75b548318418192ada60db9df3dd38` |
 
 截图哈希见交付包内 `SHA256SUMS.txt`。
@@ -154,3 +196,24 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
 2. **退出登录失败提示为代码级验证**：演示模式没有会话、侧栏登录态按钮不渲染，无法在本地真实触发一次失败登出；已用静态核对确认 `Sidebar` 不再吞错、`Workspace.handleSignOut` 会 `showToast(..., 'error')`。真实失败路径需配置 Supabase 的联调环境才能端到端复现。
 3. `artifacts/` 为审计产物目录，已加入 `.gitignore`，不进入交付源码包。
 4. 本轮未重跑历史 648 项回归与 PG/HTTP/CI 用例（按要求），改动面仅前端呈现与焦点管理。
+
+## 10. 封存导出
+
+最终 HEAD 对应的分支与源码以下列形式封存，全部为本地生成，未 push：
+
+| 产物 | 生成命令 | 说明 |
+| --- | --- | --- |
+| `prh-3.1-feature.bundle` | `git bundle create prh-3.1-feature.bundle 63bc158..feature/prh-3.1-ui` | 带前置基线 `63bc158146a53cb66da49c2c79336e959fc1cb80` 的增量 bundle，可离线还原整条分支 |
+| `PRH-3.1-ui-source-<最终 HEAD 短 SHA>.zip` | `git archive --format=zip --prefix=prh-3.1-ui/ HEAD -o <zip>` | 最终 HEAD 的完整源码快照（不含 `artifacts/`、不含 `node_modules/`） |
+| `polish-and-seal-diff-170d351..<最终 HEAD>.patch` | `git diff --binary 170d351..<最终 HEAD>` | 二进制安全补丁，可在 `170d351` 上 `git apply` 复现最终 tree |
+
+验收命令：
+
+```bash
+git bundle verify prh-3.1-feature.bundle
+git clone prh-3.1-feature.bundle prh-clone && cd prh-clone
+git rev-parse HEAD            # 必须等于交付包 HEAD.txt 中的 SHA
+git status --porcelain        # 必须为空
+```
+
+封存产物的 SHA-256 记录在交付包 `SHA256SUMS.txt`，最终 HEAD 记录在 `HEAD.txt`。

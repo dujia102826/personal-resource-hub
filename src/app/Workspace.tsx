@@ -113,8 +113,19 @@ export default function Workspace() {
     setRoute(returnTo.page === 'detail' ? { page: 'resources' } : returnTo)
   }
 
+  /**
+   * 3.2-B 离线守卫：断网时不接受任何写操作，直接给出明确错误，
+   * 避免在离线状态下出现“已添加/已更新/已删除”这类虚假成功提示。
+   */
+  const ensureOnline = () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('网络不可用，操作未提交。请恢复网络后重试。')
+    }
+  }
+
   const handleCreate = async (input: NewResource, requestId?: string) => {
     if (!requestId) throw new Error('缺少请求标识，无法创建资源。')
+    ensureOnline()
 
     const requestUserId = activeUserId
     const { resource, tagsSynced } = await addResource(input, requestId)
@@ -137,6 +148,7 @@ export default function Workspace() {
   }
 
   const handleUpdate = async (input: NewResource) => {
+    ensureOnline()
     if (!editingResource) return
 
     const updated = await updateResource(editingResource.id, input)
@@ -151,6 +163,7 @@ export default function Workspace() {
     setDeletePending(true)
     setDeleteError(null)
     try {
+      ensureOnline()
       const deletedTitle = deleteTarget.title
       await deleteResource(deleteTarget.id)
       setDeleteTarget(null)
@@ -171,12 +184,14 @@ export default function Workspace() {
   }
 
   const handleCreateCategory = async (input: NewCategory) => {
+    ensureOnline()
     const created = await createCategory(input)
     setCategoryDialogOpen(false)
     showToast(`已创建分类「${created.name}」`)
   }
 
   const handleUpdateCategory = async (input: NewCategory) => {
+    ensureOnline()
     if (!editingCategory) return
 
     const updated = await updateCategory(editingCategory.id, input)
@@ -191,6 +206,7 @@ export default function Workspace() {
     setDeleteCategoryPending(true)
     setDeleteCategoryError(null)
     try {
+      ensureOnline()
       const deletedName = deleteCategoryTarget.name
       const deletedId = deleteCategoryTarget.id
       await deleteCategory(deletedId)
@@ -216,6 +232,7 @@ export default function Workspace() {
   }
 
   const handleCreateTag = async (name: string) => {
+    ensureOnline()
     const created = await createTag(name)
     setTagDialogOpen(false)
     showToast(`已创建标签「${created.name}」`)
@@ -223,6 +240,7 @@ export default function Workspace() {
   }
 
   const handleRenameTag = async (name: string) => {
+    ensureOnline()
     if (!renamingTag) return
 
     const updated = await renameTag(renamingTag.id, name)
@@ -238,6 +256,7 @@ export default function Workspace() {
     setDeleteTagPending(true)
     setDeleteTagError(null)
     try {
+      ensureOnline()
       const deletedName = deleteTagTarget.name
       await deleteTag(deleteTagTarget.id)
       setDeleteTagTarget(null)

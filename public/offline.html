@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F5F7FA" />
+    <meta name="robots" content="noindex" />
+    <title>网络不可用 · PRH</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f5f7fa;
+        --surface: #ffffff;
+        --fg: #202938;
+        --muted: #5b667a;
+        --line: #e3e8ef;
+        --accent: #3d5cc9;
+        --warn: #b4690e;
+        --warn-soft: #fdf4e3;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111827;
+          --surface: #1f2937;
+          --fg: #e8edf5;
+          --muted: #9aa6b8;
+          --line: #2f3a4c;
+          --accent: #9bb0f7;
+          --warn: #f0b866;
+          --warn-soft: #3a2f1c;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 380px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        padding: 20px 18px 18px;
+        text-align: left;
+      }
+      .brand { display: flex; align-items: center; gap: 8px; }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: #3d5cc9;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .brand-name { font-size: 14px; font-weight: 600; }
+      .brand-sub { font-size: 12px; color: var(--muted); }
+      h1 { margin: 16px 0 6px; font-size: 19px; line-height: 1.35; }
+      p { margin: 0 0 10px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+      .warn {
+        margin: 12px 0 16px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--warn-soft);
+        color: var(--warn);
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      button {
+        width: 100%;
+        min-height: 44px;
+        border: 0;
+        border-radius: 10px;
+        background: #3d5cc9;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active { opacity: 0.9; }
+      .tip { margin-top: 12px; font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">PRH</span>
+        <span>
+          <span class="brand-name">PRH</span>
+          <span class="brand-sub"> · 个人资源中心</span>
+        </span>
+      </div>
+      <h1>网络不可用</h1>
+      <p>当前设备处于离线状态，PRH 无法连接到服务器。</p>
+      <div class="warn">
+        离线时不能新建、修改或删除资源。请勿在离线状态下重复提交，恢复网络后重新操作即可。
+      </div>
+      <button type="button" onclick="location.reload()">重新加载</button>
+      <p class="tip">已缓存的应用界面可以正常打开，但其中的资料可能不是最新的。</p>
+    </main>
+  </body>
+</html>

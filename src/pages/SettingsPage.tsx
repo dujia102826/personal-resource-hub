@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ChevronRight,
+  Download,
   Info,
   LogOut,
   MonitorSmartphone,
@@ -20,6 +21,7 @@ import type { ThemePreference } from '../contexts/themeContext'
 import { initialResources } from '../data/resources'
 import { useTheme } from '../hooks/useTheme'
 import { cn } from '../lib/utils'
+import { promptInstall, useInstallState } from '../pwa'
 
 interface SettingsPageProps {
   mode: DataMode
@@ -225,6 +227,14 @@ function SectionPage({
   onResetDemo: () => void
   onBack: () => void
 }) {
+  const installState = useInstallState()
+  const installLabel =
+    installState === 'standalone'
+      ? '以独立窗口（standalone）运行'
+      : installState === 'available'
+        ? '可安装到桌面，入口在本页底部'
+        : '当前环境未提供安装入口'
+
   const titles: Record<Exclude<Section, null>, string> = {
     account: '账号与资料',
     data: '安全与隐私',
@@ -290,6 +300,35 @@ function SectionPage({
             <InfoRow label="数据模式" value={isDemo ? '演示模式（未连接数据库）' : '已连接 Supabase'} />
             <InfoRow label="技术栈" value={PROJECT.stack.join(' · ')} />
             <InfoRow label="当前主题" value={resolved === 'dark' ? '深色' : '浅色'} />
+            <InfoRow label="安装方式" value={installLabel} />
+            <InfoRow
+              label="离线能力"
+              value="仅缓存应用界面与静态资源；资源数据、账户信息不会离线保存"
+            />
+            <div className="p-3.5">
+              <p className="text-[12px] leading-4 text-muted">
+                安装到桌面后可像普通 App 一样独立打开（standalone 窗口）。断网时只能浏览已缓存的界面，
+                不能新建或修改资源。
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-2.5"
+                onClick={() => void promptInstall()}
+                disabled={installState !== 'available'}
+                data-pwa-install="true"
+              >
+                <Download className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                {installState === 'standalone'
+                  ? '已在独立窗口运行'
+                  : installState === 'available'
+                    ? '安装到桌面'
+                    : '当前浏览器未提供安装入口'}
+              </Button>
+              <p className="mt-1.5 text-[11px] leading-4 text-muted">
+                Chrome / Edge 需通过 HTTPS 或 localhost 访问才会出现安装能力。
+              </p>
+            </div>
             <div className="p-3.5">
               <p className="text-[12px] leading-4 text-muted">
                 品牌图标与 favicon 仍为临时方案，尚未使用正式设计稿。

@@ -26,6 +26,9 @@ const FOCUSABLE_SELECTOR =
  * 只看选择器不够：`<fieldset disabled>` 会连带禁用内部所有控件，
  * 而 disabled 控件的 offsetParent 依然存在，用 offsetParent 过滤会把它们当作可聚焦，
  * 导致焦点循环停在无法聚焦的元素上（提交中/待确认冻结状态就会这样）。
+ *
+ * 同理 `visibility: hidden` / `visibility: collapse` 的元素仍然保留布局盒
+ * （getClientRects 非空），只靠布局判断会漏掉，必须读计算样式显式排除。
  */
 function collectFocusable(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((node) => {
@@ -35,8 +38,11 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
     if (node.getAttribute('aria-hidden') === 'true') return false
     if (node.closest('[inert]')) return false
     if (node.closest('[aria-hidden="true"]')) return false
-    // display:none / visibility:hidden / 零尺寸都会让 getClientRects 为空
+    // display:none / 零尺寸元素没有布局盒
     if (node.getClientRects().length === 0) return false
+    // visibility: hidden / collapse 有布局盒但不可见，也不参与焦点
+    const visibility = window.getComputedStyle(node).visibility
+    if (visibility === 'hidden' || visibility === 'collapse') return false
     return true
   })
 }

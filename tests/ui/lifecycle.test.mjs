@@ -97,6 +97,9 @@ async function fillAndSubmit(title = 'Lifecycle Resource') {
 
 await send('Runtime.enable')
 await send('Page.enable')
+// headless 页面默认没有焦点，focus() 不派发 focus 事件；开启焦点模拟贴近真实浏览器，
+// 这样弹窗的 focusin / focusout 焦点收口逻辑才能被真实覆盖
+await send('Emulation.setFocusEmulationEnabled', { enabled: true })
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
 await reload()
 
@@ -504,6 +507,111 @@ await evaluate('window.confirm = () => false')
 await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))")
 await sleep(100)
 check('3M 待确认状态下 Esc 需确认后才关闭', await evaluate("Boolean(document.querySelector('[role=dialog]'))"))
+
+// 3N: visibility:hidden / collapse 的元素不进入焦点循环
+await evaluate('sessionStorage.clear()')
+await reload()
+const probes = await evaluate(`(() => {
+  const surface = document.querySelector('[role=dialog]');
+  const footer = surface.querySelector('[data-modal-footer]');
+  const make = (id, visibility) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id;
+    button.textContent = id;
+    button.style.visibility = visibility;
+    footer.appendChild(button);
+    return button;
+  };
+  const hidden = make('hidden-focus-probe', 'hidden');
+  const collapse = make('collapse-focus-probe', 'collapse');
+  return {
+    hiddenRects: hidden.getClientRects().length,
+    collapseRects: collapse.getClientRects().length,
+    hiddenVisibility: getComputedStyle(hidden).visibility,
+    collapseVisibility: getComputedStyle(collapse).visibility,
+  };
+})()`)
+check(
+  '3N visibility:hidden 探针仍有布局盒（布局判断不足以排除）',
+  probes.hiddenRects > 0 && probes.hiddenVisibility === 'hidden',
+  JSON.stringify(probes),
+)
+check(
+  '3N visibility:collapse 探针计算值为隐藏语义',
+  ['collapse', 'hidden'].includes(probes.collapseVisibility),
+  JSON.stringify(probes),
+)
+
+const hiddenProbeResult = await evaluate(`(() => {
+  const surface = document.querySelector('[role=dialog]');
+  const visibleButtons = [...surface.querySelectorAll('button')].filter(
+    (node) => getComputedStyle(node).visibility === 'visible' && !node.matches(':disabled'),
+  );
+  const lastVisible = visibleButtons.at(-1);
+  lastVisible.focus();
+  const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+  lastVisible.dispatchEvent(event);
+  const active = document.activeElement;
+  return {
+    lastVisibleLabel: lastVisible.textContent.trim(),
+    defaultPrevented: event.defaultPrevented,
+    activeLabel: active.getAttribute('aria-label') ?? active.textContent.trim().slice(0, 12),
+    activeIsProbe: /focus-probe/.test(active.id ?? ''),
+  };
+})()`)
+check(
+  '3N 末尾可见元素上的 Tab 被拦截并回卷（隐藏探针未被当作末元素）',
+  hiddenProbeResult.defaultPrevented === true && hiddenProbeResult.activeIsProbe === false,
+  JSON.stringify(hiddenProbeResult),
+)
+
+// 隐藏探针存在时，连续多次回卷都必须发生在真实末元素（保存资源）上，
+// 说明隐藏探针从未被当作末元素或首个元素
+const repeatWrap = await evaluate(`(() => {
+  const surface = document.querySelector('[role=dialog]');
+  const visibleButtons = [...surface.querySelectorAll('button')].filter(
+    (node) => getComputedStyle(node).visibility === 'visible' && !node.matches(':disabled'),
+  );
+  const lastVisible = visibleButtons.at(-1);
+  const rounds = [];
+  for (let i = 0; i < 3; i += 1) {
+    lastVisible.focus();
+    const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    lastVisible.dispatchEvent(event);
+    rounds.push({
+      prevented: event.defaultPrevented,
+      active: document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim().slice(0, 12),
+      activeIsProbe: /focus-probe/.test(document.activeElement.id ?? ''),
+    });
+  }
+  return { lastVisibleLabel: lastVisible.textContent.trim(), rounds };
+})()`)
+check(
+  '3N 对照：隐藏探针存在时连续 3 次回卷都落在真实首个控件',
+  repeatWrap.rounds.length === 3 &&
+    repeatWrap.rounds.every((round) => round.prevented === true && round.activeIsProbe === false && round.active === '关闭弹窗'),
+  JSON.stringify(repeatWrap),
+)
+
+const probeSweep = await evaluate(`(() => {
+  const surface = document.querySelector('[role=dialog]');
+  [...surface.querySelectorAll('[id$="-focus-probe"]')].forEach((node) => node.remove());
+  const first = surface.querySelector('[aria-label="关闭弹窗"]');
+  first.focus();
+  const visited = [];
+  for (let i = 0; i < 8; i += 1) {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: i % 2 === 1, bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(event);
+    visited.push(document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim().slice(0, 12));
+  }
+  return { visited, probesRemoved: !document.querySelector('[id$="-focus-probe"]') };
+})()`)
+check(
+  '3N 清理探针后 Tab/Shift+Tab 循环只落在真实控件上',
+  probeSweep.probesRemoved === true && probeSweep.visited.every((item) => item && item !== 'BODY'),
+  JSON.stringify(probeSweep.visited),
+)
 
 console.log('console errors:', errors.length)
 for (const err of errors) console.log('  -', err)

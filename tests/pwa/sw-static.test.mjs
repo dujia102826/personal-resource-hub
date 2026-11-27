@@ -42,6 +42,20 @@ check('激活时清理旧版本缓存', /key\.startsWith\(CACHE_PREFIX\) && key 
 check('静态资源只缓存同源成功响应', /response\.ok && response\.type === 'basic' && !response\.redirected/.test(sw))
 check('未出现任何 localStorage / token 处理', !/localStorage|sessionStorage|access_token|refresh_token/i.test(sw))
 
+// ---- 严格白名单（3.2-B1） ----
+check('存在构建产物白名单集合', /const PRECACHE_PATHS = new Set\(PRECACHE_URLS\)/.test(sw))
+check('白名单判定拒绝查询参数', /if \(url\.search\) return false/.test(sw) && /PRECACHE_PATHS\.has\(url\.pathname\)/.test(sw))
+check(
+  '非白名单请求直接交给浏览器、不拦截',
+  /if \(!isPrecachedAsset\(url\)\) return/.test(sw),
+)
+check(
+  '缓存写入前必须经过白名单判定',
+  sw.indexOf('if (!isPrecachedAsset(url)) return') < sw.indexOf('handleStatic(request, url.pathname)'),
+)
+check('静态处理按路径作为缓存键', /handleStatic\(request, pathname\)/.test(sw) && /cache\.match\(pathname, \{ ignoreVary: true \}\)/.test(sw))
+check('缓存写入使用路径键而非原始请求', /cache\.put\(pathname, response\.clone\(\)\)/.test(sw) && !/cache\.put\(request,/.test(sw))
+
 // 模板与产物一致
 const template = readFileSync(resolve('scripts/pwa/sw-template.js'), 'utf8')
 check('模板保留占位符', template.includes('__PRH_SW_VERSION__') && template.includes('__PRH_PRECACHE__'))

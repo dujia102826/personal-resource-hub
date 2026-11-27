@@ -14,6 +14,8 @@ let registration: ServiceWorkerRegistration | null = null
 let status: PwaUpdateStatus = 'idle'
 let applying = false
 let bootstrapAttached = false
+let reloadScheduled = false
+let reloadTimer: number | null = null
 
 function emit() {
   for (const listener of listeners) listener()
@@ -41,6 +43,29 @@ export function isInteractionBusy(): boolean {
   if (typeof document === 'undefined') return false
   if (document.querySelector('[role="dialog"]')) return true
   return document.documentElement.dataset.prhPending === '1'
+}
+
+/**
+ * 更新后的刷新闸门：只要还有打开的表单或待确认请求，就绝不刷新，
+ * 轮询等到用户操作结束再安全刷新，避免静默丢弃未完成的内容。
+ */
+function reloadWhenIdle() {
+  if (reloadScheduled) return
+  reloadScheduled = true
+  const attempt = () => {
+    if (isInteractionBusy()) {
+      reloadTimer = window.setTimeout(attempt, 400)
+      return
+    }
+    reloadTimer = null
+    window.location.reload()
+  }
+  attempt()
+}
+
+/** 供界面与测试观察：更新已就绪但正在等待用户完成当前操作 */
+export function isReloadDeferred(): boolean {
+  return reloadScheduled && reloadTimer !== null
 }
 
 export function initPwa() {
@@ -82,7 +107,8 @@ async function bootstrapServiceWorker() {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!applying) return
     applying = false
-    window.location.reload()
+    // 不无条件刷新：若此刻仍有未完成表单或待确认请求，等操作结束后再刷新
+    reloadWhenIdle()
   })
 
   void registration.update()
@@ -99,12 +125,11 @@ export async function applyUpdate(): Promise<boolean> {
   setStatus('applying')
   applying = true
   waiting.postMessage({ type: 'PRH_SKIP_WAITING' })
-  // 兜底：极端情况下 controllerchange 未触发，也刷新一次拿到新版本
+  // 兜底：极端情况下 controllerchange 未触发，也走同一道刷新闸门（同样受交互保护约束）
   window.setTimeout(() => {
-    if (applying) {
-      applying = false
-      window.location.reload()
-    }
+    if (!applying) return
+    applying = false
+    reloadWhenIdle()
   }, 3000)
   return true
 }

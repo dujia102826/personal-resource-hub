@@ -278,6 +278,7 @@ export default function Workspace() {
 
   const handleToggleFavorite = async (id: string) => {
     try {
+      ensureOnline()
       await toggleFavorite(id)
     } catch (favoriteError) {
       showToast(getErrorMessage(favoriteError, '更新收藏状态失败。'), 'error')

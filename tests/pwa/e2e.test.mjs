@@ -165,15 +165,60 @@ check(
   `GET=${restGet} POST=${restPost} AUTH=${authGet}`,
 )
 
-const probeName = `probe-auth-${Date.now()}.txt`
-writeFileSync(join(dist, probeName), 'probe\n', 'utf8')
-const probeWithAuth = await evaluate(`fetch('/${probeName}', { headers: { Authorization: 'Bearer test-token' } }).then((r) => r.status).catch(() => 'network-error')`)
-const cacheAfterAuth = await cacheSnapshot()
-check('带 Authorization 的 GET 不写入缓存', !cacheAfterAuth.entries.includes(`/${probeName}`), `status=${probeWithAuth}`)
-const probePlain = await evaluate(`fetch('/${probeName}').then((r) => r.status).catch(() => 'network-error')`)
+// 用白名单内的资源验证「Authorization 排除」：先从缓存移除，再带凭据请求，最后普通请求
+const authProbePath = '/manifest.webmanifest'
+await evaluate(`(async () => {
+  const name = (await caches.keys()).find((k) => k.startsWith('prh-static-'));
+  const cache = await caches.open(name);
+  await cache.delete(${JSON.stringify('/manifest.webmanifest')});
+  return true;
+})()`)
+const probeWithAuth = await evaluate(`fetch('${'/manifest.webmanifest'}', { headers: { Authorization: 'Bearer test-token' } }).then((r) => r.status).catch(() => 'network-error')`)
 await sleep(400)
+const cacheAfterAuth = await cacheSnapshot()
+check('带 Authorization 的 GET 不写入缓存', !cacheAfterAuth.entries.includes(authProbePath), `status=${probeWithAuth}`)
+const probePlain = await evaluate(`fetch('${'/manifest.webmanifest'}').then((r) => r.status).catch(() => 'network-error')`)
+await sleep(500)
 const cacheAfterPlain = await cacheSnapshot()
-check('普通同源静态 GET 正常缓存', cacheAfterPlain.entries.includes(`/${probeName}`), `status=${probePlain}`)
+check('白名单内资源在普通 GET 下正常缓存', cacheAfterPlain.entries.includes(authProbePath), `status=${probePlain}`)
+
+// ---- 白名单反向测试：只有构建产物可以进缓存 ----
+const cssPath = cache1.entries.find((p) => /^\/assets\/.*\.css$/.test(p))
+await evaluate(`(async () => {
+  const name = (await caches.keys()).find((k) => k.startsWith('prh-static-'));
+  const cache = await caches.open(name);
+  await cache.delete(${JSON.stringify(cssPath)});
+  return true;
+})()`)
+const cssFetch = await evaluate(`fetch(${JSON.stringify(cssPath)}).then((r) => r.status).catch(() => 'network-error')`)
+await sleep(500)
+const afterCss = await cacheSnapshot()
+check('白名单内 CSS 请求可以缓存', afterCss.entries.includes(cssPath), `status=${cssFetch}`)
+
+const unknownName = `data-${Date.now()}.json`
+writeFileSync(join(dist, unknownName), JSON.stringify({ ok: true }), 'utf8')
+const unknownFetch = await evaluate(`fetch('/${unknownName}').then((r) => r.status).catch(() => 'network-error')`)
+const queryFetch = await evaluate(`fetch('/${unknownName}?v=2').then((r) => r.status).catch(() => 'network-error')`)
+const whitelistedWithQuery = await evaluate(`fetch('/offline.html?v=3').then((r) => r.status).catch(() => 'network-error')`)
+await sleep(500)
+const afterUnknown = await cacheSnapshot()
+check('未知同源 JSON GET 不写入缓存', !afterUnknown.entries.includes(`/${unknownName}`), `status=${unknownFetch}`)
+check(
+  '带查询参数的请求不写入缓存',
+  !afterUnknown.entries.some((entry) => entry.includes('?')),
+  `unknown=${queryFetch} whitelistedWithQuery=${whitelistedWithQuery}`,
+)
+
+const sessionName = `session-${Date.now()}.json`
+writeFileSync(join(dist, sessionName), JSON.stringify({ user: 'demo' }), 'utf8')
+const sessionFetch = await evaluate(`fetch('/${sessionName}', { credentials: 'include' }).then((r) => r.status).catch(() => 'network-error')`)
+await sleep(500)
+const afterSession = await cacheSnapshot()
+check(
+  '同源 Cookie 凭据请求的动态数据不写入缓存',
+  !afterSession.entries.includes(`/${sessionName}`),
+  `status=${sessionFetch}`,
+)
 
 // ---------- D. 真实断网 → 离线页 ----------
 await send('Network.setCacheDisabled', { cacheDisabled: true })
@@ -186,7 +231,7 @@ const offlineDoc = await evaluate(`({
   standaloneHint: Boolean(document.querySelector('.warn')),
 })`)
 check('服务器不可达时导航回落到离线页', offlineDoc.text.includes('网络不可用'), offlineDoc.title)
-check('离线页提示不可写操作', offlineDoc.text.includes('不能新建、修改或删除'))
+check('离线页提示不可写操作', offlineDoc.text.includes('不支持离线创建、修改、删除'))
 check('离线页提供重新加载按钮', offlineDoc.hasRetry === true)
 const assetPath = cache1.entries.find((p) => /^\/assets\/.*\.js$/.test(p))
 const assetProbe = await evaluate(`(async () => {
@@ -247,22 +292,15 @@ await clickByAria('关闭弹窗')
 await setOffline(false)
 await sleep(500)
 
-// ---------- F. 版本更新流程 ----------
+// ---------- F. 版本更新流程（含更新期间打开表单的竞态） ----------
 const oldCacheName = cache1.name
 const swFile = join(dist, 'sw.js')
-const swBackup = join(dist, 'sw.original.js')
 const originalSw = readFileSync(swFile, 'utf8')
-writeFileSync(swBackup, originalSw, 'utf8')
 const restoreSw = () => {
   try {
     writeFileSync(swFile, originalSw, 'utf8')
   } catch {
     // 忽略还原失败
-  }
-  try {
-    unlinkSync(swBackup)
-  } catch {
-    // 忽略清理失败
   }
 }
 process.on('exit', restoreSw)
@@ -274,6 +312,7 @@ await waitFor(`navigator.serviceWorker.getRegistration().then((r) => Boolean(r.w
 check('检测到新版本并进入等待态', true)
 await waitFor(`Boolean(document.querySelector('[data-pwa-update]'))`, 10000, 'update toast')
 check('页面展示新版本提示', true, await evaluate(`document.querySelector('[data-pwa-update]').innerText.slice(0, 30)`))
+
 await clickByAria('添加资源')
 await waitFor(`Boolean(document.querySelector('[role=dialog]'))`, 5000, 'dialog for busy guard')
 await sleep(600)
@@ -294,8 +333,40 @@ const freeState = await evaluate(`(() => {
 })()`)
 check('关闭表单后更新按钮恢复可用', freeState.disabled === false)
 
-await clickTextStartsWith('立即更新')
-await sleep(4000)
+// 竞态：用户点了「立即更新」，但在刷新发生前又产生了未完成请求（同一任务内同步模拟）
+const clickAndBusy = await evaluate(`(() => {
+  window.__prhMarker = 'before-update';
+  const toast = document.querySelector('[data-pwa-update]');
+  const button = [...toast.querySelectorAll('button')].find((b) => b.textContent.includes('立即更新'));
+  if (!button) return false;
+  button.click();
+  document.documentElement.dataset.prhPending = '1';
+  return true;
+})()`)
+check('模拟「确认更新后立刻产生待确认请求」', clickAndBusy === true)
+await sleep(4200)
+const stillAlive = await evaluate(`window.__prhMarker === 'before-update'`)
+const deferredHint = await evaluate(`Boolean(document.querySelector('[data-pwa-update-deferred]'))`)
+check('有待确认请求时 3 秒兜底也不刷新', stillAlive === true)
+check('并提示「完成后自动刷新」', deferredHint === true)
+
+await clickByAria('添加资源')
+await waitFor(`Boolean(document.querySelector('[role=dialog]'))`, 5000, 'dialog during applying')
+await sleep(1000)
+check(
+  '更新期间打开表单同样不刷新',
+  (await evaluate(`window.__prhMarker === 'before-update'`)) === true,
+)
+await clickByAria('关闭弹窗')
+await sleep(500)
+await evaluate(`(() => {
+  delete document.documentElement.dataset.prhPending;
+  return true;
+})()`)
+await sleep(2600)
+const markerAfter = await evaluate(`typeof window.__prhMarker`)
+check('操作结束后自动安全刷新（新页面无标记）', markerAfter === 'undefined', markerAfter)
+
 const afterUpdate = await cacheSnapshot()
 check('更新后由新版本接管页面', (await evaluate(`Boolean(navigator.serviceWorker.controller)`)) === true)
 check('旧版本缓存已清理', !afterUpdate.keys.includes(oldCacheName), afterUpdate.keys.join(','))
@@ -306,7 +377,56 @@ await sleep(500)
 await enterDemo()
 check('更新后应用仍可正常打开', (await evaluate(`document.body.innerText.includes('欢迎回到 PRH')`)) === true)
 
-// ---------- G. 安装能力检测 ----------
+// ---------- G. 收藏离线保护 ----------
+await clickTextStartsWith('资源')
+await sleep(800)
+const favBefore = await evaluate(`(() => {
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  return button ? button.getAttribute('aria-label') : null;
+})()`)
+check('资源页存在收藏按钮', favBefore !== null, String(favBefore))
+
+await setOffline(true)
+await sleep(500)
+const offlineFavClick = await evaluate(`(() => {
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  if (!button) return false; button.click(); return true;
+})()`)
+await sleep(800)
+const offlineFavState = await evaluate(`(() => {
+  const alert = document.querySelector('[role=alert]');
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  return { alertText: alert ? alert.textContent.trim() : '', label: button ? button.getAttribute('aria-label') : null };
+})()`)
+check(
+  '离线点击收藏会提示网络不可用',
+  offlineFavClick === true && offlineFavState.alertText.includes('网络不可用'),
+  JSON.stringify(offlineFavState),
+)
+check(
+  '离线收藏不产生虚假成功状态',
+  offlineFavState.label === favBefore,
+  `${favBefore} -> ${offlineFavState.label}`,
+)
+
+await setOffline(false)
+await sleep(600)
+const onlineFavClick = await evaluate(`(() => {
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  if (!button) return null; const before = button.getAttribute('aria-label'); button.click(); return before;
+})()`)
+await sleep(900)
+const onlineFavAfter = await evaluate(`(() => {
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  return button ? button.getAttribute('aria-label') : null;
+})()`)
+check(
+  '在线收藏功能保持正常（状态可切换）',
+  onlineFavClick !== null && onlineFavAfter !== onlineFavClick,
+  `${onlineFavClick} -> ${onlineFavAfter}`,
+)
+
+// ---------- H. 安装能力检测 ----------
 await evaluate(`(() => {
   const event = new Event('beforeinstallprompt');
   event.prompt = () => Promise.resolve();
@@ -321,16 +441,19 @@ const openedAbout = await clickTextStartsWith('关于 PRH')
 await waitFor(`Boolean(document.querySelector('[data-pwa-install]'))`, 6000, 'install entry')
 const installState = await evaluate(`(() => {
   const button = document.querySelector('[data-pwa-install]');
-  return { disabled: button.disabled, label: button.textContent.trim() };
+  return { disabled: button.disabled, label: button.textContent.trim(), text: document.body.innerText };
 })()`)
-check('可安装时展示「安装到桌面」入口', openedAbout === true && installState.label.includes('安装到桌面'), JSON.stringify(installState))
+check('可安装时展示「安装到桌面」入口', openedAbout === true && installState.label.includes('安装到桌面'), installState.label)
 check('安装按钮可用', installState.disabled === false)
+check('设置页说明离线能力为基础提示', installState.text.includes('不是完整离线应用'))
 
 const { failed } = checker.summary()
-try {
-  unlinkSync(join(dist, probeName))
-} catch {
-  // 忽略清理失败
+for (const temp of [unknownName, sessionName]) {
+  try {
+    unlinkSync(join(dist, temp))
+  } catch {
+    // 忽略清理失败
+  }
 }
 close()
 await stopServer()

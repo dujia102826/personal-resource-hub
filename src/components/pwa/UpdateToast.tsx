@@ -47,11 +47,16 @@ export default function UpdateToast() {
           有新版本可用
         </p>
         <p className="mt-1 text-[12px] leading-5 text-muted">
-          更新会重新加载应用。若正在编辑资源，请先保存或取消。
+          更新会在应用重新加载后生效。若正在编辑资源，请先保存或取消。
         </p>
         {busy && !applying && (
           <p className="mt-1.5 text-[12px] leading-5 text-warn" data-pwa-update-blocked="true">
             请先完成当前操作（保存或取消）后再更新。
+          </p>
+        )}
+        {busy && applying && (
+          <p className="mt-1.5 text-[12px] leading-5 text-warn" data-pwa-update-deferred="true">
+            更新已就绪，但当前有未完成的操作。请先保存或取消，完成后会自动刷新，不会丢失已填写的内容。
           </p>
         )}
         <div className="mt-3 flex items-center gap-2">

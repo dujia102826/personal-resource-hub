@@ -92,6 +92,26 @@
       }
       button:active { opacity: 0.9; }
       .tip { margin-top: 12px; font-size: 12px; color: var(--muted); }
+      .facts { margin: 12px 0 16px; padding: 0; list-style: none; }
+      .facts li {
+        position: relative;
+        margin: 0 0 6px;
+        padding-left: 14px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      .facts li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 8px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .facts strong { color: var(--fg); font-weight: 600; }
     </style>
   </head>
   <body>
@@ -104,12 +124,17 @@
         </span>
       </div>
       <h1>网络不可用</h1>
-      <p>当前设备处于离线状态，PRH 无法连接到服务器。</p>
+      <p>当前设备处于离线状态，PRH 无法连接到服务器，因此没有加载出这个页面。</p>
+      <ul class="facts">
+        <li><strong>已经打开的页面</strong>可以继续查看，但其中的资料可能不是最新的。</li>
+        <li><strong>刷新或重新打开</strong> PRH 时，会回到这个离线提示页。</li>
+      </ul>
       <div class="warn">
-        离线时不能新建、修改或删除资源。请勿在离线状态下重复提交，恢复网络后重新操作即可。
+        这只是一个基础的离线提示页，不是完整的离线应用：不支持离线创建、修改、删除，也不会自动同步。
+        请恢复网络后再操作，不要重复提交。
       </div>
       <button type="button" onclick="location.reload()">重新加载</button>
-      <p class="tip">已缓存的应用界面可以正常打开，但其中的资料可能不是最新的。</p>
+      <p class="tip">恢复网络后点「重新加载」即可继续使用全部功能。</p>
     </main>
   </body>
 </html>

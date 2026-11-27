@@ -303,12 +303,13 @@ function SectionPage({
             <InfoRow label="安装方式" value={installLabel} />
             <InfoRow
               label="离线能力"
-              value="仅缓存应用界面与静态资源；资源数据、账户信息不会离线保存"
+              value="仅缓存应用界面与静态资源，是基础离线提示，不是完整离线应用"
             />
             <div className="p-3.5">
               <p className="text-[12px] leading-4 text-muted">
-                安装到桌面后可像普通 App 一样独立打开（standalone 窗口）。断网时只能浏览已缓存的界面，
-                不能新建或修改资源。
+                安装到桌面后可像普通 App 一样独立打开（standalone 窗口）。断网时：已打开的页面可以继续查看
+                （内容可能不是最新），刷新或重新打开会回到离线提示页；
+                不支持离线新建、修改、删除，也不会自动同步。
               </p>
               <Button
                 variant="secondary"

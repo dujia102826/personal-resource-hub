@@ -79,7 +79,10 @@ check('index.html 保留 theme-color', /name="theme-color"/.test(html))
 
 const offline = readFileSync(join(dist, 'offline.html'), 'utf8')
 check('离线页存在且提示网络不可用', offline.includes('网络不可用'))
-check('离线页说明不能新建或修改', offline.includes('不能新建、修改或删除'))
+check('离线页说明不支持离线写操作', offline.includes('不支持离线创建、修改、删除'))
+check('离线页区分「已打开页面」与「刷新/重开」', offline.includes('已经打开的页面') && offline.includes('刷新或重新打开'))
+check('离线页声明自身只是基础提示页', offline.includes('不是完整的离线应用'))
+check('离线页说明不会自动同步', offline.includes('也不会自动同步'))
 check('离线页自带重新加载入口', offline.includes('location.reload()'))
 check('离线页列出安全区适配', offline.includes('env(safe-area-inset-bottom)'))
 

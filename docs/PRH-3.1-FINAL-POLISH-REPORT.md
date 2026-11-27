@@ -162,13 +162,15 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
 | `src/components/layout/AppShell.tsx` | `0e8999c51dfde68e5010a7cf4a0161d173f9e8fb72d2d1286b1574ce10033184` | 1 710 |
 | `src/app/Workspace.tsx` | `20262b6dccdbe83e89d424e14e6b9b1860b8a48de96c573740a7f55f6fabbed9` | 19 501 |
 | `src/pages/ResourcesPage.tsx` | `688796606a6be4ce43d6124583dd7c250c4e4c6b45c28b601efafdd00566ab1e` | 11 068 |
-| `src/components/ui/Modal.tsx` | `d8261d553dae1de464586b52a7ede485e1acf2579fb2248deecd9cd2ee42da39` | 9 831 |
+| `src/components/ui/Modal.tsx` | `abd9ce20e9456617213214ee830423a41bf3f4ac817d38a0d5269575d77bb917` | 9 568 |
 | `tests/ui/lifecycle.test.mjs` | `81b8cc25655670142c12f12c7e4a6de18f059a9334041cef1a362c86bb5b481e` | 32 901 |
-| `scripts/visual/audit.mjs` | `af64be6e858360cd5e8850902b746fa38d93c598d128677b67b7ffac0769871f` | 10 009 |
-| `scripts/visual/interaction.mjs` | `96cc43316153eb3c351e615e27faa4670c2ca806d7796d870442daa2d6af20a8` | 12 025 |
-| `scripts/visual/shots.mjs` | `4910e487cee98bf0e5a021a25cec501de475862875d86907489a985bb7010456` | 6 134 |
+| `scripts/visual/audit.mjs` | `f0d39fe9a916a35e6f0c2704768f12fb19d80058790ebed8cf62035c7bf1aeef` | 10 005 |
+| `scripts/visual/interaction.mjs` | `4fd43506530239c1c332dddae28eb1bb2409b3a1087fbb6c056eccb2483f707d` | 12 021 |
+| `scripts/visual/shots.mjs` | `20ae8af551b4b33c307c9e1f0a7b0e75aef668fc8580a6a949829ab86a67fd7a` | 5 956 |
 | `package.json` | `9ad9d07b2806a19fe72f88e7298956b876883e008e870d2dfd71c1b256b317b4` | 2 283 |
 | `.gitignore` | `b722db22e77905b63fc89059dcec70e15a721c3dca0a32a86b7f33234d30a086` | 461 |
+
+> 哈希口径：本表为**提交内容（LF 行尾）**的 SHA-256，与 prh-3.1-ui-source-<SHA>.zip、git bundle 内的字节完全一致，可用 git show HEAD:<path> | sha256sum 复核。仓库已设 core.autocrlf=false，工作区与提交内容逐字节相同。
 
 ### 7.2 审计产物
 

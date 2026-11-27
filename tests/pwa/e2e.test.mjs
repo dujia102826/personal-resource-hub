@@ -386,6 +386,35 @@ const favBefore = await evaluate(`(() => {
 })()`)
 check('资源页存在收藏按钮', favBefore !== null, String(favBefore))
 
+// 真实接线（不是手动写 dataset）：观察一次真实收藏操作对 data-prh-pending 的影响
+const wiring = await evaluate(`(async () => {
+  const root = document.documentElement;
+  const transitions = [];
+  const read = () => root.dataset.prhPending ?? null;
+  const observer = new MutationObserver((records) => {
+    for (const record of records) transitions.push({ attr: record.attributeName, value: read() });
+  });
+  observer.observe(root, { attributes: true, attributeFilter: ['data-prh-pending'] });
+  const before = read();
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  button.click();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  observer.disconnect();
+  return { before, transitions, after: read() };
+})()`)
+check('真实收藏操作前没有 pending 标记', wiring.before === null, String(wiring.before))
+check(
+  '真实收藏操作自动设置 data-prh-pending=1',
+  wiring.transitions.some((entry) => entry.value === '1'),
+  JSON.stringify(wiring.transitions),
+)
+check('真实收藏操作结束后自动清除标记', wiring.after === null, String(wiring.after))
+
+// 接线测试本身已切换过一次收藏状态，基线需重新读取
+const favBeforeOffline = await evaluate(`(() => {
+  const button = document.querySelector('[aria-label="加入收藏"], [aria-label="取消收藏"]');
+  return button ? button.getAttribute('aria-label') : null;
+})()`)
 await setOffline(true)
 await sleep(500)
 const offlineFavClick = await evaluate(`(() => {
@@ -405,8 +434,8 @@ check(
 )
 check(
   '离线收藏不产生虚假成功状态',
-  offlineFavState.label === favBefore,
-  `${favBefore} -> ${offlineFavState.label}`,
+  offlineFavState.label === favBeforeOffline,
+  `${favBeforeOffline} -> ${offlineFavState.label}`,
 )
 
 await setOffline(false)

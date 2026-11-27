@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PRH pending harness</title>
+  </head>
+  <body>
+    <p>PRH pending 集成测试夹具（直接加载生产模块，不复制实现）</p>
+    <div id="dialog-mount"></div>
+    <script type="module">
+      // 真实生产模块：不做任何替身实现
+      import {
+        beginPendingOperation,
+        getPendingOperationCount,
+        trackPendingOperation,
+      } from '/src/app/pendingOperations.ts'
+      import { isInteractionBusy } from '/src/pwa/updateManager.ts'
+
+      const readFlag = () => document.documentElement.dataset.prhPending ?? null
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+      window.__harness = {
+        readFlag,
+        count: () => getPendingOperationCount(),
+        busy: () => isInteractionBusy(),
+        async single() {
+          const trace = []
+          const task = trackPendingOperation(async () => {
+            trace.push({ phase: 'start', flag: readFlag(), busy: isInteractionBusy() })
+            await sleep(150)
+            trace.push({ phase: 'mid', flag: readFlag(), busy: isInteractionBusy() })
+          })
+          await sleep(40)
+          trace.push({ phase: 'outside', flag: readFlag(), busy: isInteractionBusy() })
+          await task
+          trace.push({ phase: 'done', flag: readFlag(), busy: isInteractionBusy(), count: getPendingOperationCount() })
+          return trace
+        },
+        async concurrent() {
+          const started = performance.now()
+          const slow = trackPendingOperation(() => sleep(300))
+          const fast = trackPendingOperation(() => sleep(100))
+          await sleep(30)
+          const at30 = { flag: readFlag(), count: getPendingOperationCount(), busy: isInteractionBusy() }
+          await fast
+          const afterFast = {
+            flag: readFlag(),
+            count: getPendingOperationCount(),
+            busy: isInteractionBusy(),
+            elapsed: Math.round(performance.now() - started),
+          }
+          await slow
+          const afterSlow = { flag: readFlag(), count: getPendingOperationCount(), busy: isInteractionBusy() }
+          return { at30, afterFast, afterSlow }
+        },
+        async failing() {
+          let caught = null
+          try {
+            await trackPendingOperation(async () => {
+              await sleep(80)
+              throw new Error('模拟写操作失败')
+            })
+          } catch (error) {
+            caught = error.message
+          }
+          return { caught, flag: readFlag(), count: getPendingOperationCount(), busy: isInteractionBusy() }
+        },
+        async idempotent() {
+          const releaseA = beginPendingOperation()
+          const releaseB = beginPendingOperation()
+          const both = { flag: readFlag(), count: getPendingOperationCount() }
+          releaseA()
+          releaseA()
+          const afterDoubleRelease = { flag: readFlag(), count: getPendingOperationCount() }
+          releaseB()
+          const afterAll = { flag: readFlag(), count: getPendingOperationCount() }
+          return { both, afterDoubleRelease, afterAll }
+        },
+        async gate() {
+          const busies = []
+          const task = trackPendingOperation(() => sleep(320))
+          const started = performance.now()
+          while (performance.now() - started < 300) {
+            busies.push(isInteractionBusy())
+            await sleep(40)
+          }
+          await task
+          return { busies, afterDone: isInteractionBusy(), flag: readFlag() }
+        },
+        dialogBusyProbe() {
+          const mount = document.getElementById('dialog-mount')
+          const before = isInteractionBusy()
+          const dialog = document.createElement('div')
+          dialog.setAttribute('role', 'dialog')
+          mount.appendChild(dialog)
+          const withDialog = isInteractionBusy()
+          dialog.remove()
+          return { before, withDialog, afterRemove: isInteractionBusy() }
+        },
+      }
+      window.__harnessReady = true
+    </script>
+  </body>
+</html>

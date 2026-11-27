@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import AddResourceDialog from '../components/AddResourceDialog'
+import { trackPendingOperation } from './pendingOperations'
 import CategoryDialog from '../components/CategoryDialog'
 import TagDialog from '../components/TagDialog'
 import AppShell from '../components/layout/AppShell'
@@ -279,7 +280,7 @@ export default function Workspace() {
   const handleToggleFavorite = async (id: string) => {
     try {
       ensureOnline()
-      await toggleFavorite(id)
+      await trackPendingOperation(() => toggleFavorite(id))
     } catch (favoriteError) {
       showToast(getErrorMessage(favoriteError, '更新收藏状态失败。'), 'error')
     }
@@ -287,7 +288,7 @@ export default function Workspace() {
 
   const handleSignOut = async () => {
     try {
-      await signOut()
+      await trackPendingOperation(() => signOut())
     } catch (signOutError) {
       showToast(getErrorMessage(signOutError, '退出登录失败。'), 'error')
     }

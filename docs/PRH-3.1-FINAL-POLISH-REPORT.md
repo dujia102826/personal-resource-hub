@@ -205,7 +205,7 @@ function collectFocusable(container: HTMLElement): HTMLElement[] {
 
 | 产物 | 生成命令 | 说明 |
 | --- | --- | --- |
-| `prh-3.1-feature.bundle` | `git bundle create prh-3.1-feature.bundle 63bc158..feature/prh-3.1-ui` | 带前置基线 `63bc158146a53cb66da49c2c79336e959fc1cb80` 的增量 bundle，可离线还原整条分支 |
+| `prh-3.1-feature.bundle` | `git bundle create prh-3.1-feature.bundle feature/prh-3.1-ui` | **自包含**全量 bundle（含完整历史），可离线独立克隆；如需增量形式可用 `git bundle create x.bundle 63bc158146a53cb66da49c2c79336e959fc1cb80..feature/prh-3.1-ui`（需本地已有该基线） |
 | `PRH-3.1-ui-source-<最终 HEAD 短 SHA>.zip` | `git archive --format=zip --prefix=prh-3.1-ui/ HEAD -o <zip>` | 最终 HEAD 的完整源码快照（不含 `artifacts/`、不含 `node_modules/`） |
 | `polish-and-seal-diff-170d351..<最终 HEAD>.patch` | `git diff --binary 170d351..<最终 HEAD>` | 二进制安全补丁，可在 `170d351` 上 `git apply` 复现最终 tree |
 

@@ -398,7 +398,7 @@ export default function AddResourceDialog({
             htmlFor="resource-title"
             required
             error={errors.title}
-            className="sm:col-span-2"
+            className="col-span-2"
           >
             <Input
               id="resource-title"
@@ -414,7 +414,7 @@ export default function AddResourceDialog({
             htmlFor="resource-url"
             required
             error={errors.url}
-            className="sm:col-span-2"
+            className="col-span-2"
           >
             <Input
               id="resource-url"
@@ -455,7 +455,7 @@ export default function AddResourceDialog({
             </Select>
           </Field>
 
-          <Field label="资源描述" htmlFor="resource-description" className="sm:col-span-2">
+          <Field label="资源描述" htmlFor="resource-description" className="col-span-2">
             <Textarea
               id="resource-description"
               rows={2}
@@ -470,7 +470,7 @@ export default function AddResourceDialog({
               label="标签"
               htmlFor="resource-tags-readonly"
               hint="标签暂不支持编辑，保存时会保留原标签。"
-              className="sm:col-span-2"
+              className="col-span-2"
             >
               <Input
                 id="resource-tags-readonly"
@@ -485,7 +485,7 @@ export default function AddResourceDialog({
               htmlFor="resource-tags"
               hint="用逗号或空格分隔，例如：React 文档 基础"
               error={errors.tags}
-              className="sm:col-span-2"
+              className="col-span-2"
             >
               <Input
                 id="resource-tags"
@@ -496,7 +496,7 @@ export default function AddResourceDialog({
             </Field>
           )}
 
-          <Field label="个人备注" htmlFor="resource-note" className="sm:col-span-2">
+          <Field label="个人备注" htmlFor="resource-note" className="col-span-2">
             <Textarea
               id="resource-note"
               rows={2}

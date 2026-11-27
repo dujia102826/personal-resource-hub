@@ -338,6 +338,77 @@ check('资源类型与分类在空间允许时并排', dialogLayout.typeCategory
 check('保存与取消横向并列', dialogLayout.buttonsSameRow && dialogLayout.buttonCount === 2, JSON.stringify(dialogLayout))
 check('弹窗圆角收敛到 12–14px', ['12px', '14px'].includes(dialogLayout.dialogRadius), dialogLayout.dialogRadius)
 
+// ---------- 弹窗字段排布：390px / 360px 各验一遍 ----------
+const measureDialog = () => evaluate(`(() => {
+  const grid = document.querySelector('#add-resource-form > fieldset > div');
+  if (!grid) return { ok: false };
+  const gridRect = grid.getBoundingClientRect();
+  const box = (selector) => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { w: Math.round(r.width), top: Math.round(r.top) };
+  };
+  const fieldWidth = (forId) => {
+    const field = document.querySelector('label[for="' + forId + '"]')?.parentElement;
+    return field ? Math.round(field.getBoundingClientRect().width) : null;
+  };
+  const cancel = [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === '取消');
+  const save = [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === '保存资源');
+  return {
+    ok: true,
+    gridWidth: Math.round(gridRect.width),
+    type: box('#resource-type'),
+    category: box('#resource-category'),
+    titleRow: fieldWidth('resource-title'),
+    urlRow: fieldWidth('resource-url'),
+    descRow: fieldWidth('resource-description'),
+    tagsRow: fieldWidth('resource-tags'),
+    noteRow: fieldWidth('resource-note'),
+    buttonsSameRow: Boolean(cancel && save)
+      && Math.abs(cancel.getBoundingClientRect().top - save.getBoundingClientRect().top) < 4,
+    saveVisible: Boolean(save) && save.getBoundingClientRect().bottom <= window.innerHeight + 1,
+  };
+})()`)
+
+for (const width of [390, 360]) {
+  if (width !== 390) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 780,
+      deviceScaleFactor: 1,
+      mobile: true,
+    })
+    await sleep(350)
+  }
+  const layout = await measureDialog()
+  const full = (value) => value !== null && Math.abs(value - layout.gridWidth) <= 2
+  check(
+    `${width}px 弹窗：标题/网址/描述/标签/备注各占整行`,
+    full(layout.titleRow) && full(layout.urlRow) && full(layout.descRow) && full(layout.tagsRow) && full(layout.noteRow),
+    JSON.stringify({ grid: layout.gridWidth, rows: [layout.titleRow, layout.urlRow, layout.descRow, layout.tagsRow, layout.noteRow] }),
+  )
+  check(
+    `${width}px 弹窗：资源类型与分类并排且各占一半`,
+    Boolean(layout.type && layout.category)
+      && Math.abs(layout.type.top - layout.category.top) < 4
+      && layout.type.w * 2 <= layout.gridWidth + 2
+      && layout.type.w + layout.category.w >= layout.gridWidth - 14,
+    JSON.stringify({ type: layout.type, category: layout.category, grid: layout.gridWidth }),
+  )
+  check(
+    `${width}px 弹窗：保存与取消并排且保存按钮完整可见`,
+    layout.buttonsSameRow && layout.saveVisible,
+    JSON.stringify({ sameRow: layout.buttonsSameRow, visible: layout.saveVisible }),
+  )
+}
+await send('Emulation.setDeviceMetricsOverride', {
+  width: 390,
+  height: 844,
+  deviceScaleFactor: 1,
+  mobile: true,
+})
+await sleep(250)
 const keyboardGuard = await evaluate(`(() => {
   const dialog = document.querySelector('[role=dialog]');
   return { maxHeight: getComputedStyle(dialog).maxHeight, viewportVar: dialog.style.getPropertyValue('--prh-modal-max') };

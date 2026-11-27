@@ -77,7 +77,9 @@ const home = await evaluate(`(() => {
     stripRadius: strip ? cs(strip).borderTopLeftRadius : null,
     headerHeight: header ? Math.round(header.getBoundingClientRect().height) : null,
     bodySize: parseFloat(cs(document.body).fontSize),
-    brandText: header?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+    // 这段字符串是要注入浏览器执行的源码：正则里的空白类必须写成双反斜杠形式，
+    // 否则模板字符串会把「反斜杠 + s」吃成普通字母 s，注入后只会压缩字母 s。lint 提示正确，不是误报。
+    brandText: header?.innerText.replace(/\\s+/g, ' ').trim() ?? '',
     shadow: strip ? cs(strip).boxShadow : null,
   };
 })()`)

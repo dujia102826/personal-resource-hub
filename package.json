@@ -21,7 +21,8 @@
     "visual:audit": "node scripts/visual/audit.mjs",
     "visual:design": "node scripts/visual/design-spec.mjs",
     "visual:interaction": "node scripts/visual/interaction.mjs",
-    "visual:shots": "node scripts/visual/shots.mjs"
+    "visual:shots": "node scripts/visual/shots.mjs",
+    "visual:modal": "node scripts/visual/modal-shots.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

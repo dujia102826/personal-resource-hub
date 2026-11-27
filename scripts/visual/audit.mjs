@@ -271,17 +271,26 @@ for (const theme of ['light', 'dark']) {
     await enterDemo()
     await waitDashboard()
     await sleep(350)
-    const data = await evaluate(AUDIT)
-    report.runs.push({ viewport: vp.name, theme, page: '首页', ...data })
-    console.log(
-      `AUDIT ${vp.name}/${theme}/首页: textSamples=${data.textSamples} textFailures=${data.textFailures.length} iconFailures=${data.iconFailures.length} smallTargets=${data.smallTargets.length} overflow=${data.horizontalOverflow} bodyBg=${data.bodyBg}`,
-    )
+    // 首页由 auditPages 的首项统一审计，这里不再重复采集，
+    // 保证组合唯一：5 页面 × 3 视口 × 2 主题 = 30 组。
     await auditPages(vp.name, theme)
   }
 }
 
+const expectedRuns = 5 * 3 * 2
+if (report.runs.length !== expectedRuns) {
+  throw new Error(`审计组合数量异常：期望 ${expectedRuns} 组，实际 ${report.runs.length} 组`)
+}
+const expectedKeys = new Set()
+for (const run of report.runs) {
+  const key = `${run.viewport}/${run.theme}/${run.page}`
+  if (expectedKeys.has(key)) throw new Error(`出现重复审计组合：${key}`)
+  expectedKeys.add(key)
+}
+
 writeFileSync(OUT, JSON.stringify(report, null, 2), 'utf8')
-console.log('\n写出审计文件:', OUT)
+console.log(`\n审计组合：${report.runs.length} 组（5 页面 × 3 视口 × 2 主题）`)
+console.log('写出审计文件:', OUT)
 for (const run of report.runs) {
   if (run.textFailures.length) {
     console.log(`\n[${run.viewport}/${run.theme}] 文本对比度不足：`)

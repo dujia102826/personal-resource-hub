@@ -2,16 +2,19 @@
 // 夹具页面直接 import 生产模块 src/app/pendingOperations.ts 与 src/pwa/updateManager.ts，
 // 用本地延迟 Promise / 失败 Promise 模拟写请求，不连接任何真实后端。
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { connect, makeChecker, sleep } from './lib/cdp.mjs'
 
 const PORT = Number(process.env.PWA_HARNESS_PORT ?? 4196)
 const ORIGIN = `http://127.0.0.1:${PORT}`
 const HARNESS = `${ORIGIN}/tests/pwa/harness/pending-harness.html`
 
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+
 const server = spawn(
   process.execPath,
-  ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
-  { stdio: 'ignore', windowsHide: true },
+  [REPO_ROOT + 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
+  { stdio: 'ignore', windowsHide: true, cwd: REPO_ROOT },
 )
 
 async function waitHttp(url, timeout = 30000) {

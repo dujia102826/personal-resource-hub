@@ -31,9 +31,9 @@ export default function Sidebar({
         <BrandMark size={34} />
         <div className="min-w-0">
           <p className="truncate text-[13px] font-semibold tracking-tight text-fg">
-            {PROJECT.name}
+            {PROJECT.shortName}
           </p>
-          <p className="truncate text-[11px] text-muted">{PROJECT.summary}</p>
+          <p className="truncate text-[11px] text-muted">{PROJECT.subName}</p>
         </div>
       </div>
 
@@ -48,7 +48,7 @@ export default function Sidebar({
               aria-current={active ? 'page' : undefined}
               title={hint}
               className={cn(
-                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
+                'flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors',
                 active
                   ? 'bg-brand-soft text-accent'
                   : 'text-muted hover:bg-subtle hover:text-fg',
@@ -117,7 +117,7 @@ export default function Sidebar({
         <button
           type="button"
           onClick={onAddResource}
-          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-primary text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Plus className="size-4" strokeWidth={2.2} />
           添加资源

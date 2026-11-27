@@ -39,7 +39,7 @@ export default function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-xl font-medium transition-colors',
+        'inline-flex shrink-0 items-center justify-center rounded-[10px] font-medium transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         'disabled:cursor-not-allowed disabled:opacity-55',
         VARIANTS[variant],

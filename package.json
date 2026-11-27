@@ -15,8 +15,11 @@
     "test:pg:guard": "node supabase/tests/pg/lib/guard.test.mjs",
     "test:verify-sql": "node supabase/tests/verify_security_sql.test.mjs",
     "test:pg:s06": "node supabase/tests/pg/runner.mjs",
-    "test:ui": "node tests/ui/lifecycle.test.mjs",
+    "test:ui": "node tests/ui/lifecycle.test.mjs && node tests/ui/mobile.test.mjs",
+    "test:ui:lifecycle": "node tests/ui/lifecycle.test.mjs",
+    "test:ui:mobile": "node tests/ui/mobile.test.mjs",
     "visual:audit": "node scripts/visual/audit.mjs",
+    "visual:design": "node scripts/visual/design-spec.mjs",
     "visual:interaction": "node scripts/visual/interaction.mjs",
     "visual:shots": "node scripts/visual/shots.mjs"
   },

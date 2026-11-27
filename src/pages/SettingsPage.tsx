@@ -1,6 +1,7 @@
+import { useState, type ReactNode } from 'react'
 import {
-  Check,
-  Database,
+  ArrowLeft,
+  ChevronRight,
   Info,
   LogOut,
   MonitorSmartphone,
@@ -10,7 +11,6 @@ import {
   Sun,
   UserRound,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
 import BrandMark from '../components/brand/BrandMark'
 import Button from '../components/ui/Button'
 import PageHeader from '../components/ui/PageHeader'
@@ -34,221 +34,279 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }
   { value: 'dark', label: '深色', icon: Moon },
 ]
 
+type Section = 'account' | 'data' | 'about' | null
+
+/**
+ * 3.2 我的：账号卡片 + 分组设置列表。
+ * 技术性说明（数据库模式、版本、技术栈、临时资源）移入二级页面，
+ * 一级页面只保留能直接操作或一跳可达的条目。
+ */
 export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }: SettingsPageProps) {
   const isDemo = mode === 'demo'
   const { preference, resolved, setPreference } = useTheme()
+  const [section, setSection] = useState<Section>(null)
+
+  if (section) {
+    return (
+      <SectionPage
+        section={section}
+        isDemo={isDemo}
+        userEmail={userEmail}
+        resolved={resolved}
+        onResetDemo={onResetDemo}
+        onBack={() => setSection(null)}
+      />
+    )
+  }
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="我的"
-        title="账号与设置"
-        description={
-          isDemo
-            ? '当前是演示模式，未连接数据库；配置 Supabase 后即可注册登录。'
-            : '账号、外观、安全与关于信息。'
-        }
-      />
+    <div className="space-y-3">
+      <PageHeader title="我的" subtitle={isDemo ? '演示模式 · 无需登录' : '账号与偏好设置'} />
 
-      <div className="mt-5 max-w-3xl space-y-4">
-        <section className="prh-card overflow-hidden">
-          <div className="flex items-center gap-3 border-b border-line px-4 py-4">
-            <BrandMark size={44} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-fg">
-                {userEmail ?? '演示访客'}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-muted">
-                {isDemo ? '演示模式 · 无需登录' : '已登录 · Supabase Auth'}
-              </p>
-            </div>
-          </div>
-          <dl className="divide-y divide-line">
-            <Row label="登录邮箱" description={userEmail ?? '演示模式没有真实账号'}>
-              <span
-                className={cn(
-                  'rounded-full px-2.5 py-1 text-[11px] font-medium',
-                  userEmail ? 'bg-brand-soft text-accent' : 'bg-subtle text-muted',
-                )}
-              >
-                {userEmail ? '已登录' : '未登录'}
-              </span>
-            </Row>
-            <Row
-              label="身份认证"
-              description={
-                isDemo
-                  ? '演示模式没有真实账号，数据只存在于当前页面。'
-                  : '由 Supabase Auth 管理，登录状态会自动恢复。'
-              }
-            >
-              <span className="text-[11px] text-muted">
-                {userEmail ? 'Supabase Auth' : '—'}
-              </span>
-            </Row>
-          </dl>
-        </section>
-
-        <section className="prh-card overflow-hidden" aria-labelledby="theme-heading">
-          <SectionHeader icon={Sun} title="主题" id="theme-heading" />
-          <div className="px-4 py-3.5">
-            <p className="text-xs leading-5 text-muted">
-              选择界面外观。偏好只保存在本设备，不做跨设备同步。当前生效：
-              {resolved === 'dark' ? '深色' : '浅色'}。
-            </p>
-            <div
-              role="radiogroup"
-              aria-label="主题偏好"
-              className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-subtle p-1"
-            >
-              {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
-                const active = preference === value
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setPreference(value)}
-                    className={cn(
-                      'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                      active
-                        ? 'bg-surface text-accent shadow-[var(--prh-shadow-card)]'
-                        : 'text-muted hover:text-fg',
-                    )}
-                  >
-                    <Icon className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section className="prh-card overflow-hidden" aria-labelledby="privacy-heading">
-          <SectionHeader icon={ShieldCheck} title="安全与隐私" id="privacy-heading" />
-          <dl className="divide-y divide-line">
-            <Row
-              label="数据可见性"
-              description={
-                isDemo
-                  ? '演示数据不写入数据库，也不会发送到任何服务器。'
-                  : '数据库已启用行级安全策略，只能读写自己账号下的资源。'
-              }
-            >
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted">
-                <Check className="size-3.5 text-accent" strokeWidth={2.2} aria-hidden="true" />
-                仅本人
-              </span>
-            </Row>
-            <Row
-              label="本地存储"
-              description="主题偏好保存在浏览器 localStorage；未确认的提交记录临时存放在 sessionStorage，24 小时后失效。"
-            >
-              <span className="text-[11px] text-muted">本机</span>
-            </Row>
-            <Row
-              label="数据存储"
-              description={
-                isDemo
-                  ? PROJECT.dataMode
-                  : 'Supabase PostgreSQL，新增资源与收藏状态立即写入数据库。'
-              }
-            >
-              <span
-                className={cn(
-                  'rounded-full px-2.5 py-1 text-[11px] font-medium',
-                  isDemo ? 'bg-warn-soft text-warn' : 'bg-brand-soft text-accent',
-                )}
-              >
-                {isDemo ? 'Mock' : 'Supabase'}
-              </span>
-            </Row>
-            {isDemo && (
-              <Row
-                label="恢复演示数据"
-                description={`清空本次会话的修改，回到初始的 ${initialResources.length} 条演示数据。`}
-              >
-                <Button variant="secondary" size="sm" onClick={onResetDemo}>
-                  <RotateCcw className="size-3.5" strokeWidth={1.8} />
-                  恢复
-                </Button>
-              </Row>
-            )}
-          </dl>
-        </section>
-
-        <section className="prh-card overflow-hidden" aria-labelledby="about-heading">
-          <SectionHeader icon={Info} title="关于" id="about-heading" />
-          <dl className="divide-y divide-line">
-            <Row label="项目" description={PROJECT.summary}>
-              <span className="text-[11px] text-muted">v{PROJECT.version}</span>
-            </Row>
-            <Row label="当前阶段" description={PROJECT.stage}>
-              <span className="text-[11px] text-muted">PRH 3.1</span>
-            </Row>
-            <Row label="技术栈" description={PROJECT.stack.join(' · ')}>
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted">
-                <Database className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-                本地运行
-              </span>
-            </Row>
-            <Row label="品牌" description="PRH 小海豹团子 · 白色小海豹 + 科技蓝">
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted">
-                <UserRound className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-                PRH
-              </span>
-            </Row>
-          </dl>
-        </section>
-
+      <section className="prh-card flex items-center gap-3 p-3.5">
+        <BrandMark size={44} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] leading-5 font-semibold text-fg">
+            {userEmail ?? '演示访客'}
+          </p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-4 text-muted">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 rounded-full',
+                userEmail ? 'bg-brand' : 'bg-muted/60',
+              )}
+            />
+            {userEmail ? '已登录 · Supabase Auth' : '本地演示数据'}
+          </p>
+        </div>
         {userEmail && (
-          <div className="pt-1">
-            <Button variant="secondary" block onClick={onSignOut}>
-              <LogOut className="size-4" strokeWidth={1.8} />
-              退出登录
-            </Button>
+          <Button variant="secondary" size="sm" onClick={onSignOut}>
+            <LogOut className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            退出
+          </Button>
+        )}
+      </section>
+
+      <SectionGroup title="账号">
+        <NavRow
+          icon={UserRound}
+          label="账号与资料"
+          description={userEmail ?? '演示模式没有真实账号'}
+          onClick={() => setSection('account')}
+        />
+      </SectionGroup>
+
+      <SectionGroup title="主题与外观" id="theme-heading">
+        <div className="px-3.5 pt-2.5 pb-3">
+          <div
+            role="radiogroup"
+            aria-label="主题偏好"
+            className="grid grid-cols-3 gap-1 rounded-[10px] bg-subtle p-1"
+          >
+            {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+              const active = preference === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setPreference(value)}
+                  className={cn(
+                    'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[8px] text-[12px] font-medium transition-colors',
+                    active
+                      ? 'bg-surface text-accent shadow-sm'
+                      : 'text-muted hover:text-fg',
+                  )}
+                >
+                  <Icon className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                  {label}
+                </button>
+              )
+            })}
           </div>
+          <p className="mt-2 text-[12px] leading-4 text-muted">
+            当前生效：{resolved === 'dark' ? '深色' : '浅色'} · 偏好只保存在本设备。
+          </p>
+        </div>
+      </SectionGroup>
+
+      <SectionGroup title="安全与隐私">
+        <NavRow
+          icon={ShieldCheck}
+          label="安全与隐私"
+          description="登录状态、本地数据与演示数据重置"
+          onClick={() => setSection('data')}
+        />
+      </SectionGroup>
+
+      <SectionGroup title="关于">
+        <NavRow
+          icon={Info}
+          label="关于 PRH"
+          description={`版本 ${PROJECT.version} · ${PROJECT.stage}`}
+          onClick={() => setSection('about')}
+        />
+      </SectionGroup>
+
+      <p className="pt-1 text-center text-[11px] leading-4 text-muted">
+        {PROJECT.fullName} · {PROJECT.subName}
+      </p>
+    </div>
+  )
+}
+
+function SectionGroup({
+  title,
+  id,
+  children,
+}: {
+  title: string
+  id?: string
+  children: ReactNode
+}) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-1.5 px-1 text-[12px] font-medium text-muted">
+        {title}
+      </h2>
+      <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-surface">
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function NavRow({
+  icon: Icon,
+  label,
+  description,
+  onClick,
+}: {
+  icon: typeof Sun
+  label: string
+  description: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-14 w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+    >
+      <span
+        aria-hidden="true"
+        className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-subtle text-muted"
+      >
+        <Icon className="size-4" strokeWidth={1.8} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] leading-5 font-medium text-fg">{label}</span>
+        <span className="mt-0.5 block truncate text-[12px] leading-4 text-muted">{description}</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted" strokeWidth={1.8} aria-hidden="true" />
+    </button>
+  )
+}
+
+function SectionPage({
+  section,
+  isDemo,
+  userEmail,
+  resolved,
+  onResetDemo,
+  onBack,
+}: {
+  section: Exclude<Section, null>
+  isDemo: boolean
+  userEmail: string | null
+  resolved: 'light' | 'dark'
+  onResetDemo: () => void
+  onBack: () => void
+}) {
+  const titles: Record<Exclude<Section, null>, string> = {
+    account: '账号与资料',
+    data: '安全与隐私',
+    about: '关于 PRH',
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="返回设置"
+          className="-ml-1.5 grid size-11 shrink-0 place-items-center rounded-[10px] text-muted transition-colors hover:bg-subtle hover:text-fg"
+        >
+          <ArrowLeft className="size-5" strokeWidth={2} aria-hidden="true" />
+        </button>
+        <h1 className="truncate text-[21px] leading-7 font-semibold tracking-tight text-fg">
+          {titles[section]}
+        </h1>
+      </div>
+
+      <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-surface">
+        {section === 'account' && (
+          <>
+            <InfoRow label="登录邮箱" value={userEmail ?? '演示模式没有真实账号'} />
+            <InfoRow label="登录状态" value={userEmail ? '已登录' : '未登录'} />
+            <InfoRow
+              label="身份认证"
+              value={isDemo ? '演示模式不连接 Supabase' : 'Supabase Auth，登录状态会自动恢复'}
+            />
+          </>
+        )}
+
+        {section === 'data' && (
+          <>
+            <InfoRow
+              label="数据来源"
+              value={
+                isDemo
+                  ? `演示数据（${initialResources.length} 条），只存在于当前页面`
+                  : 'Supabase 数据库，按账号隔离'
+              }
+            />
+            <InfoRow label="本地存储" value="主题偏好与待确认的创建请求保存在本设备" />
+            <InfoRow label="登录状态" value={userEmail ? '已登录，可在上一页退出' : '未登录（演示模式）'} />
+            <div className="p-3.5">
+              <p className="text-[12px] leading-4 text-muted">
+                重置会把演示数据恢复到初始状态，刷新页面也会恢复。
+              </p>
+              <Button variant="secondary" size="sm" className="mt-2.5" onClick={onResetDemo}>
+                <RotateCcw className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                恢复演示数据
+              </Button>
+            </div>
+          </>
+        )}
+
+        {section === 'about' && (
+          <>
+            <InfoRow label="产品" value={`${PROJECT.fullName} · ${PROJECT.subName}`} />
+            <InfoRow label="版本" value={`${PROJECT.version} · ${PROJECT.stage}`} />
+            <InfoRow label="数据模式" value={isDemo ? '演示模式（未连接数据库）' : '已连接 Supabase'} />
+            <InfoRow label="技术栈" value={PROJECT.stack.join(' · ')} />
+            <InfoRow label="当前主题" value={resolved === 'dark' ? '深色' : '浅色'} />
+            <div className="p-3.5">
+              <p className="text-[12px] leading-4 text-muted">
+                品牌图标与 favicon 仍为临时方案，尚未使用正式设计稿。
+              </p>
+            </div>
+          </>
         )}
       </div>
     </div>
   )
 }
 
-function SectionHeader({
-  icon: Icon,
-  title,
-  id,
-}: {
-  icon: typeof Sun
-  title: string
-  id?: string
-}) {
+function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-      <Icon className="size-4 text-muted" strokeWidth={1.8} aria-hidden="true" />
-      <h2 id={id} className="text-sm font-semibold text-fg">
-        {title}
-      </h2>
-    </div>
-  )
-}
-
-interface RowProps {
-  label: string
-  description: string
-  children: ReactNode
-}
-
-function Row({ label, description, children }: RowProps) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3">
-      <div className="min-w-0">
-        <dt className="text-sm font-medium text-fg">{label}</dt>
-        <dd className="mt-0.5 text-xs leading-5 text-muted">{description}</dd>
-      </div>
-      <div className="shrink-0">{children}</div>
+    <div className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+      <span className="shrink-0 text-[13px] text-muted">{label}</span>
+      <span className="min-w-0 text-right text-[13px] leading-5 text-fg">{value}</span>
     </div>
   )
 }

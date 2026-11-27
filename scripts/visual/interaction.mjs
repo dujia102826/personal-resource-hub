@@ -102,6 +102,13 @@ async function clickNav(label) {
     if (!btn) return false; btn.click(); return true;
   })()`)
 }
+async function clickByLabel(label) {
+  return evaluate(`(() => {
+    const el = [...document.querySelectorAll('[aria-label]')].find(
+      (node) => node.offsetParent !== null && node.getAttribute('aria-label') === ${JSON.stringify(label)});
+    if (!el) return false; el.focus(); el.click(); return true;
+  })()`)
+}
 async function clickByText(text) {
   return evaluate(`(() => {
     const btn = [...document.querySelectorAll('button')].find(
@@ -182,7 +189,7 @@ check('选择跟随系统后存储为 system', afterSystem === 'system', String(
 // ---------- 2. 添加资源弹窗：焦点与键盘 ----------
 await clickNav('首页')
 await sleep(400)
-await clickByText('添加资源')
+await clickByLabel('添加资源')
 await sleep(500)
 
 const dialogInfo = await evaluate(`(() => {
@@ -225,13 +232,13 @@ await pressEscape()
 await sleep(450)
 const afterEsc = await evaluate(`(() => {
   const open = Boolean(document.querySelector('[role=dialog]'));
-  const addBtn = [...document.querySelectorAll('button')].find((b) => b.offsetParent !== null && b.textContent.trim() === '添加资源');
+  const addBtn = [...document.querySelectorAll('button[aria-label]')].find((b) => b.offsetParent !== null && b.getAttribute('aria-label') === '添加资源');
   return { open, focusReturned: document.activeElement === addBtn, activeTag: document.activeElement?.tagName };
 })()`)
 check('Esc 关闭弹窗', afterEsc.open === false, JSON.stringify(afterEsc))
 check('关闭后焦点回到触发按钮', afterEsc.focusReturned === true, JSON.stringify(afterEsc))
 
-await clickByText('添加资源')
+await clickByLabel('添加资源')
 await sleep(450)
 await evaluate(`(() => {
   const overlay = document.querySelector('[role="presentation"]');
@@ -246,7 +253,7 @@ check('点击遮罩关闭弹窗', afterOverlay === false, String(afterOverlay))
 await clickNav('资源')
 await sleep(600)
 const opened = await evaluate(`(() => {
-  const card = document.querySelector('main article button');
+  const card = document.querySelector('main [data-resource-id] button');
   if (!card) return false; card.click(); return true;
 })()`)
 await sleep(600)

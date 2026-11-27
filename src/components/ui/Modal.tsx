@@ -177,8 +177,25 @@ export default function Modal({
       const bodyFirst = body ? focusable.find((node) => body.contains(node)) : undefined
       const footerFirst = footer ? focusable.find((node) => footer.contains(node)) : undefined
       const target = explicit ?? bodyFirst ?? footerFirst ?? focusable[0]
-      target?.focus()
+      // preventScroll：避免浏览器把聚焦元素居中而把标题标签滚出可见区域
+      target?.focus({ preventScroll: true })
+      if (body) body.scrollTop = 0
     }, 0)
+
+    // Android 软键盘弹出时收缩 visualViewport：让弹窗高度跟随可视区，避免底部按钮被遮挡
+    const viewport = window.visualViewport
+    const syncViewport = () => {
+      const node = surfaceRef.current
+      if (!node) return
+      if (!viewport) {
+        node.style.removeProperty('--prh-modal-max')
+        return
+      }
+      node.style.setProperty('--prh-modal-max', `${Math.round(viewport.height)}px`)
+    }
+    syncViewport()
+    viewport?.addEventListener('resize', syncViewport)
+    viewport?.addEventListener('scroll', syncViewport)
 
     return () => {
       disposed = true
@@ -188,6 +205,8 @@ export default function Modal({
       document.removeEventListener('keydown', handleKeyDown, true)
       document.removeEventListener('focusin', handleFocusIn, true)
       document.removeEventListener('focusout', handleFocusOut, true)
+      viewport?.removeEventListener('resize', syncViewport)
+      viewport?.removeEventListener('scroll', syncViewport)
       const previous = restoreRef.current
       restoreRef.current = null
       if (!previous) return
@@ -216,14 +235,14 @@ export default function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-line bg-surface sm:rounded-[16px] ${
+        className={`flex max-h-[min(var(--prh-modal-max,92dvh),92dvh)] w-full flex-col overflow-hidden rounded-t-[14px] border border-line bg-surface sm:rounded-[12px] ${
           size === 'md' ? 'sm:max-w-2xl' : 'sm:max-w-xl'
         }`}
         style={{ boxShadow: 'var(--prh-shadow-raised)' }}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold text-fg">
+            <h2 id={titleId} className="text-[16px] leading-6 font-semibold text-fg">
               {title}
             </h2>
             {description && (
@@ -236,7 +255,7 @@ export default function Modal({
             type="button"
             onClick={onClose}
             aria-label="关闭弹窗"
-            className="-mr-1 grid size-10 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-subtle hover:text-fg"
+            className="-my-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-[10px] text-muted transition-colors hover:bg-subtle hover:text-fg"
           >
             <X className="size-4" />
           </button>
@@ -244,7 +263,7 @@ export default function Modal({
 
         <div
           data-modal-body
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+          className="min-h-0 flex-1 scroll-py-4 overflow-y-auto overscroll-contain px-4 py-3.5"
         >
           {children}
         </div>
@@ -252,7 +271,7 @@ export default function Modal({
         {footer && (
           <div
             data-modal-footer
-            className="prh-safe-bottom shrink-0 border-t border-line bg-surface px-5 pt-3"
+            className="prh-safe-bottom shrink-0 border-t border-line bg-surface px-4 pt-2.5"
           >
             {footer}
           </div>

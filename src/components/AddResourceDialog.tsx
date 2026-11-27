@@ -366,13 +366,19 @@ export default function AddResourceDialog({
       title={isEditing ? '编辑资源' : '添加资源'}
       description={isEditing ? '修改后立即更新资源列表。' : '保存后会出现在资源列表顶部。'}
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={requestClose} disabled={submitting}>
+        <div className="flex items-center gap-2 pb-2.5">
+          <Button
+            variant="secondary"
+            className="flex-1"
+            onClick={requestClose}
+            disabled={submitting}
+          >
             取消
           </Button>
           <Button
             type="submit"
             form="add-resource-form"
+            className="flex-1"
             disabled={submitting || pendingCorrupt || pendingUnavailable || cleanupFailed || successCleanupFailed}
           >
             {submitting ? '保存中…' : isEditing ? '保存修改' : '保存资源'}
@@ -386,7 +392,7 @@ export default function AddResourceDialog({
           className="contents"
           aria-label="资源表单字段"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
           <Field
             label="资源标题"
             htmlFor="resource-title"
@@ -399,7 +405,7 @@ export default function AddResourceDialog({
               value={form.title}
               onChange={(event) => update('title', event.target.value)}
               placeholder="例如：React 官方文档"
-              autoFocus
+              data-autofocus="true"
             />
           </Field>
 
@@ -434,7 +440,7 @@ export default function AddResourceDialog({
             </Select>
           </Field>
 
-          <Field label="分类" htmlFor="resource-category" hint="分类为空时归入未分类">
+          <Field label="分类" htmlFor="resource-category" hint="留空为未分类">
             <Select
               id="resource-category"
               value={form.categoryId}

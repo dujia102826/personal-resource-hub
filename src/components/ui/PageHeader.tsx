@@ -1,26 +1,29 @@
 import type { ReactNode } from 'react'
+import { cn } from '../../lib/utils'
 
 interface PageHeaderProps {
   title: string
-  description?: string
-  actions?: ReactNode
-  /** 标题上方的小标签，如「资源」「我的」 */
-  eyebrow?: string
+  /** 一行辅助说明；移动端只在需要时出现，避免重复标题 */
+  subtitle?: string
+  /** 右侧操作区（按钮 / 分段切换等） */
+  action?: ReactNode
+  className?: string
 }
 
-export default function PageHeader({ title, description, actions, eyebrow }: PageHeaderProps) {
+/**
+ * 3.2 精简页头：标题 21px、无 eyebrow、不堆叠描述。
+ * 复用同一组件保证五个页面标题节奏一致。
+ */
+export default function PageHeader({ title, subtitle, action, className }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+    <div className={cn('flex items-center justify-between gap-3', className)}>
       <div className="min-w-0">
-        {eyebrow && (
-          <p className="mb-1 text-[11px] font-medium tracking-[0.14em] text-accent uppercase">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1.5 text-sm leading-6 text-muted">{description}</p>}
+        <h1 className="truncate text-[21px] leading-7 font-semibold tracking-tight text-fg">
+          {title}
+        </h1>
+        {subtitle && <p className="mt-0.5 truncate text-[13px] leading-5 text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
     </div>
   )
 }

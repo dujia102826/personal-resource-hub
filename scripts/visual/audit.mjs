@@ -212,6 +212,45 @@ async function waitDashboard() {
 
 const report = { app: APP, capturedAt: new Date().toISOString(), runs: [] }
 
+// 3.2：不仅审计首页，五个主页面都要过一遍对比度/触控目标/横向溢出
+const PAGES = [
+  { label: '首页', heading: '欢迎回到 PRH', title: null },
+  { label: '资源', heading: null, title: '资源' },
+  { label: '分类', heading: null, title: '分类与标签' },
+  { label: '收藏', heading: null, title: '收藏' },
+  { label: '我的', heading: null, title: '我的' },
+]
+
+async function switchPage(page) {
+  return evaluate(`(async () => {
+    const label = ${JSON.stringify(page.label)};
+    const bottom = [...document.querySelectorAll('nav[aria-label="底部导航"] button')].find(
+      (b) => b.textContent.includes(label),
+    );
+    const side = [...document.querySelectorAll('nav[aria-label="主导航"] button')].find(
+      (b) => b.textContent.trim() === label,
+    );
+    const target = bottom ?? side;
+    if (!target) return false;
+    target.click();
+    await new Promise((r) => setTimeout(r, 320));
+    const h1 = document.querySelector('main h1');
+    return h1 ? h1.textContent.trim() : null;
+  })()`)
+}
+
+async function auditPages(vpName, theme) {
+  for (const page of PAGES) {
+    const heading = await switchPage(page)
+    await sleep(220)
+    const data = await evaluate(AUDIT)
+    report.runs.push({ viewport: vpName, theme, page: page.label, heading, ...data })
+    console.log(
+      `AUDIT ${vpName}/${theme}/${page.label}: textSamples=${data.textSamples} textFailures=${data.textFailures.length} iconFailures=${data.iconFailures.length} smallTargets=${data.smallTargets.length} overflow=${data.horizontalOverflow}`,
+    )
+  }
+}
+
 for (const theme of ['light', 'dark']) {
   for (const vp of [
     { name: '360', width: 360, height: 780, mobile: true },
@@ -233,10 +272,11 @@ for (const theme of ['light', 'dark']) {
     await waitDashboard()
     await sleep(350)
     const data = await evaluate(AUDIT)
-    report.runs.push({ viewport: vp.name, theme, ...data })
+    report.runs.push({ viewport: vp.name, theme, page: '首页', ...data })
     console.log(
-      `AUDIT ${vp.name}/${theme}: textSamples=${data.textSamples} textFailures=${data.textFailures.length} iconFailures=${data.iconFailures.length} smallTargets=${data.smallTargets.length} overflow=${data.horizontalOverflow} bodyBg=${data.bodyBg}`,
+      `AUDIT ${vp.name}/${theme}/首页: textSamples=${data.textSamples} textFailures=${data.textFailures.length} iconFailures=${data.iconFailures.length} smallTargets=${data.smallTargets.length} overflow=${data.horizontalOverflow} bodyBg=${data.bodyBg}`,
     )
+    await auditPages(vp.name, theme)
   }
 }
 

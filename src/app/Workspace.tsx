@@ -288,7 +288,6 @@ export default function Workspace() {
             categories={categories}
             onOpenResource={openResource}
             onToggleFavorite={(id) => void handleToggleFavorite(id)}
-            onAddResource={() => setDialogOpen(true)}
             onNavigate={navigate}
           />
         )
@@ -303,7 +302,6 @@ export default function Workspace() {
             initialCategoryId={route.categoryId}
             onOpenResource={openResource}
             onToggleFavorite={(id) => void handleToggleFavorite(id)}
-            onAddResource={() => setDialogOpen(true)}
           />
         )
         break
@@ -341,7 +339,6 @@ export default function Workspace() {
             categories={categories}
             onOpenResource={openResource}
             onToggleFavorite={(id) => void handleToggleFavorite(id)}
-            onAddResource={() => setDialogOpen(true)}
             onBrowseResources={() => navigate('resources')}
           />
         )
@@ -395,8 +392,8 @@ export default function Workspace() {
     <>
       <AppShell
         currentPage={currentPage}
-        onNavigate={navigate}
         onAddResource={() => setDialogOpen(true)}
+        onNavigate={navigate}
         onSignOut={() => void handleSignOut()}
       >
         {content}

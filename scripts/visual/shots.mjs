@@ -87,10 +87,10 @@ async function setTheme(theme) {
 }
 
 async function goPage(label) {
-  if (label === '首页') return
   const ok = await evaluate(`(() => {
-    const el = [...document.querySelectorAll('button')].find(
-      (b) => b.offsetParent !== null && b.textContent.trim() === ${JSON.stringify(label)},
+    const label = ${JSON.stringify(label)};
+    const el = [...document.querySelectorAll('nav[aria-label="底部导航"] button, nav[aria-label="主导航"] button')].find(
+      (b) => b.offsetParent !== null && b.textContent.trim().startsWith(label),
     );
     if (!el) return false;
     el.click();
@@ -98,6 +98,35 @@ async function goPage(label) {
   })()`)
   if (!ok) throw new Error('导航按钮未找到: ' + label)
   await sleep(450)
+}
+
+async function openAddDialog() {
+  const ok = await evaluate(`(() => {
+    const byLabel = [...document.querySelectorAll('button[aria-label="添加资源"]')].find(
+      (b) => b.offsetParent !== null,
+    );
+    const byText = [...document.querySelectorAll('button')].find(
+      (b) => b.offsetParent !== null && b.textContent.trim() === '添加资源',
+    );
+    const el = byLabel ?? byText;
+    if (!el) return false;
+    el.click();
+    return true;
+  })()`)
+  if (!ok) throw new Error('添加资源入口未找到')
+  await waitFor(`Boolean(document.querySelector('[role=dialog]'))`, 5000, 'add dialog')
+  await sleep(350)
+}
+
+async function closeDialog() {
+  await evaluate(`(() => {
+    const el = [...document.querySelectorAll('button[aria-label="关闭弹窗"]')].find(
+      (b) => b.offsetParent !== null,
+    );
+    if (el) el.click();
+    return true;
+  })()`)
+  await sleep(350)
 }
 
 async function shoot(name, width, height) {
@@ -121,8 +150,17 @@ async function shoot(name, width, height) {
 
 const viewports = [
   { name: '360', width: 360, height: 780, mobile: true },
+  { name: '390', width: 390, height: 844, mobile: true },
   { name: '768', width: 768, height: 1024, mobile: true },
   { name: '1440', width: 1440, height: 900, mobile: false },
+]
+
+const PAGES = [
+  { label: '首页', slug: '' },
+  { label: '资源', slug: 'resources' },
+  { label: '分类', slug: 'categories' },
+  { label: '收藏', slug: 'favorites' },
+  { label: '我的', slug: 'settings' },
 ]
 
 const results = []
@@ -145,28 +183,25 @@ for (const theme of ['light', 'dark']) {
       deviceScaleFactor: 1,
       mobile: vp.mobile,
     })
-    await sleep(500)
-    const r = await shoot(`prh-${vp.name}-${theme}`, vp.width, vp.height)
-    results.push({ name: `prh-${vp.name}-${theme}`, ...r })
-  }
+    await sleep(400)
 
-  // 桌面端补充其余四个页面（同一主题）
-  await send('Emulation.setDeviceMetricsOverride', {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false,
-  })
-  await sleep(300)
-  for (const [label, slug] of [
-    ['资源', 'resources'],
-    ['分类', 'categories'],
-    ['收藏', 'favorites'],
-    ['我的', 'settings'],
-  ]) {
-    await goPage(label)
-    const r = await shoot(`prh-1440-${theme}-${slug}`, 1440, 900)
-    results.push({ name: `prh-1440-${theme}-${slug}`, ...r })
+    // 五个主页面逐个截图（首页保持旧文件名，便于对照 3.1 截图）
+    for (const page of PAGES) {
+      await goPage(page.label)
+      await sleep(250)
+      const name = page.slug
+        ? `prh-${vp.name}-${theme}-${page.slug}`
+        : `prh-${vp.name}-${theme}`
+      const r = await shoot(name, vp.width, vp.height)
+      results.push({ name, ...r })
+    }
+
+    // 添加资源弹窗（压缩后的表单布局）
+    await goPage('首页')
+    await openAddDialog()
+    const modal = await shoot(`prh-${vp.name}-${theme}-modal`, vp.width, vp.height)
+    results.push({ name: `prh-${vp.name}-${theme}-modal`, ...modal })
+    await closeDialog()
     await goPage('首页')
   }
 }

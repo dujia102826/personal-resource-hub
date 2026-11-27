@@ -27,13 +27,13 @@ export default function ResourceDetailPage({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2 text-sm text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="inline-flex h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <ArrowLeft className="size-4" strokeWidth={1.8} />
         返回
       </button>
 
-      <article className="prh-panel mt-3 p-5 sm:p-7">
+      <article className="prh-panel mt-2 p-4 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

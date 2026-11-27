@@ -1,11 +1,12 @@
 @import 'tailwindcss';
 
 /*
- * PRH 3.1 设计系统 · 语义色令牌
+ * PRH 3.2 设计系统 · 语义色令牌（在 3.1 基础上做移动端收敛）
  * - 单一事实来源：CSS 变量（:root / [data-theme='dark']）
  * - Tailwind v4 通过 @theme inline 暴露为工具类：bg-bg / bg-surface / text-fg / text-muted /
  *   bg-subtle / border-line / bg-primary / text-primary / text-brand / text-favorite / text-danger …
  * - 组件只使用语义类，不直接写 slate / rose / amber 等具体色阶
+ * - 3.2 变化：圆角统一收到 10–12px，阴影更轻，新增紧凑行工具类
  */
 
 @theme inline {
@@ -37,8 +38,9 @@
   --color-warn-soft: var(--prh-warn-soft);
   --color-warn-line: var(--prh-warn-line);
 
-  --radius-card: 14px;
-  --radius-panel: 16px;
+  /* 3.2：卡片与面板圆角收到 12px，符合「10–12px」的移动端规范 */
+  --radius-card: 12px;
+  --radius-panel: 12px;
 }
 
 :root {
@@ -70,8 +72,9 @@
   --prh-warn-soft: #fdf6e7;
   --prh-warn-line: #f0dcae;
 
-  --prh-shadow-card: 0 1px 2px rgb(32 41 56 / 0.04), 0 8px 24px -18px rgb(32 41 56 / 0.25);
-  --prh-shadow-raised: 0 2px 6px rgb(32 41 56 / 0.06), 0 18px 40px -24px rgb(32 41 56 / 0.3);
+  /* 3.2：阴影只做极轻的分层提示，不再有"浮起"感 */
+  --prh-shadow-card: 0 1px 2px rgb(32 41 56 / 0.04);
+  --prh-shadow-raised: 0 6px 20px -16px rgb(32 41 56 / 0.28);
 }
 
 [data-theme='dark'] {
@@ -102,8 +105,8 @@
   --prh-warn-soft: #2c2720;
   --prh-warn-line: #4d422a;
 
-  --prh-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -20px rgb(0 0 0 / 0.7);
-  --prh-shadow-raised: 0 2px 8px rgb(0 0 0 / 0.45), 0 20px 44px -26px rgb(0 0 0 / 0.8);
+  --prh-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --prh-shadow-raised: 0 8px 24px -18px rgb(0 0 0 / 0.7);
 }
 
 @layer base {
@@ -144,15 +147,25 @@
 }
 
 @layer utilities {
-  /* 卡片：统一圆角、边框与柔和阴影 */
+  /* 卡片：12px 圆角 + 1px 细边 + 极轻阴影 */
   .prh-card {
-    @apply rounded-[14px] border border-line bg-surface;
+    @apply rounded-[12px] border border-line bg-surface;
     box-shadow: var(--prh-shadow-card);
   }
 
   .prh-panel {
-    @apply rounded-[16px] border border-line bg-surface;
+    @apply rounded-[12px] border border-line bg-surface;
     box-shadow: var(--prh-shadow-raised);
+  }
+
+  /* 紧凑列表行：最小 56px 高，保证 44px 以上触控区 */
+  .prh-row {
+    @apply flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors;
+  }
+
+  /* 分段选项卡容器 */
+  .prh-segment {
+    @apply inline-flex rounded-[10px] bg-subtle p-0.5;
   }
 
   /* 底部安全区：给移动端内容留出导航 + 系统手势条的空间 */
@@ -170,7 +183,7 @@
     }
   }
 
-  /* 极淡的科技网格底纹，仅用于空态与品牌区，不用于正文 */
+  /* 极淡的科技网格底纹，仅用于空态，不用于正文 */
   .prh-grid-texture {
     background-image:
       linear-gradient(to right, var(--prh-line) 1px, transparent 1px),

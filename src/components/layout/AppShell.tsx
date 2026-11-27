@@ -9,6 +9,8 @@ interface AppShellProps {
   currentPage: PageId
   onNavigate: (page: PageId) => void
   onAddResource: () => void
+  /** 退出登录：与「我的」页共用同一处理流程，失败时由上层统一提示错误 */
+  onSignOut: () => void
   children: ReactNode
 }
 
@@ -16,13 +18,19 @@ export default function AppShell({
   currentPage,
   onNavigate,
   onAddResource,
+  onSignOut,
   children,
 }: AppShellProps) {
   const { mode } = useResources()
 
   return (
     <div className="min-h-dvh bg-bg">
-      <Sidebar currentPage={currentPage} onNavigate={onNavigate} onAddResource={onAddResource} />
+      <Sidebar
+        currentPage={currentPage}
+        onNavigate={onNavigate}
+        onAddResource={onAddResource}
+        onSignOut={onSignOut}
+      />
 
       <div className="lg:pl-64">
         <MobileTopBar onAddResource={onAddResource} />

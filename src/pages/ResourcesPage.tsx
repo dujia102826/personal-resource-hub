@@ -41,6 +41,7 @@ export default function ResourcesPage({
   const [categoryId, setCategoryId] = useState<string>(initialCategoryId ?? 'all')
   const [tag, setTag] = useState<string>('all')
   const [sort, setSort] = useState<SortMode>('newest')
+  const [allTagsOpen, setAllTagsOpen] = useState(false)
 
   // 标签候选来自真实资源数据，按使用频次排序
   const tagOptions = useMemo(() => {
@@ -50,6 +51,16 @@ export default function ResourcesPage({
     }
     return [...counter.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   }, [resources])
+
+  // 收起状态只展示高频标签；其余标签通过「全部标签」独立入口访问，不丢弃任何一个
+  const quickTagLimit = 12
+  const quickTags = tagOptions.slice(0, quickTagLimit)
+  const hiddenTagCount = Math.max(0, tagOptions.length - quickTags.length)
+  // 当前选中的标签若不在高频区间，仍然固定在可见位置，避免筛选条件不可见
+  const pinnedTag =
+    tag !== 'all' && !quickTags.some(([name]) => name === tag)
+      ? (tagOptions.find(([name]) => name === tag) ?? [tag, 0])
+      : null
 
   const filteredResources = useMemo(() => {
     const keyword = query.trim().toLowerCase()
@@ -166,15 +177,58 @@ export default function ResourcesPage({
         </div>
 
         {tagOptions.length > 0 && (
-          <div className="mt-2.5 flex min-w-0 flex-wrap gap-1.5 pl-[22px]">
-            <FilterChip active={tag === 'all'} onClick={() => setTag('all')}>
-              全部标签
-            </FilterChip>
-            {tagOptions.slice(0, 12).map(([name, count]) => (
-              <FilterChip key={name} active={tag === name} onClick={() => setTag(name)}>
-                {`${name} · ${count}`}
+          <div className="mt-2.5 pl-[22px]">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <FilterChip active={tag === 'all'} onClick={() => setTag('all')}>
+                全部标签
               </FilterChip>
-            ))}
+              {quickTags.map(([name, count]) => (
+                <FilterChip key={name} active={tag === name} onClick={() => setTag(name)}>
+                  {`${name} · ${count}`}
+                </FilterChip>
+              ))}
+              {pinnedTag && (
+                <FilterChip active onClick={() => setTag(pinnedTag[0])}>
+                  {`${pinnedTag[0]} · ${pinnedTag[1]}`}
+                </FilterChip>
+              )}
+              {hiddenTagCount > 0 && (
+                <button
+                  type="button"
+                  id="tag-filter-toggle"
+                  onClick={() => setAllTagsOpen((prev) => !prev)}
+                  aria-expanded={allTagsOpen}
+                  aria-controls="tag-filter-all"
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    allTagsOpen
+                      ? 'border-accent bg-brand-soft text-accent'
+                      : 'border-line-strong bg-surface text-muted hover:border-accent hover:text-accent',
+                  )}
+                >
+                  {allTagsOpen ? '收起标签' : `全部标签 · ${tagOptions.length}`}
+                </button>
+              )}
+            </div>
+
+            {allTagsOpen && (
+              <div
+                id="tag-filter-all"
+                className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-line bg-surface p-2"
+              >
+                <div className="flex min-w-0 flex-wrap gap-1.5">
+                  {tagOptions.map(([name, count]) => (
+                    <FilterChip
+                      key={`all-${name}`}
+                      active={tag === name}
+                      onClick={() => setTag(name)}
+                    >
+                      {`${name} · ${count}`}
+                    </FilterChip>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

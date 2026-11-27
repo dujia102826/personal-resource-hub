@@ -82,14 +82,9 @@ export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }
                   : '由 Supabase Auth 管理，登录状态会自动恢复。'
               }
             >
-              {userEmail ? (
-                <Button variant="secondary" size="sm" onClick={onSignOut}>
-                  <LogOut className="size-3.5" strokeWidth={1.8} />
-                  退出登录
-                </Button>
-              ) : (
-                <span className="text-xs text-muted">—</span>
-              )}
+              <span className="text-[11px] text-muted">
+                {userEmail ? 'Supabase Auth' : '—'}
+              </span>
             </Row>
           </dl>
         </section>
@@ -191,7 +186,7 @@ export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }
               <span className="text-[11px] text-muted">v{PROJECT.version}</span>
             </Row>
             <Row label="当前阶段" description={PROJECT.stage}>
-              <span className="text-[11px] text-muted">UI 升级</span>
+              <span className="text-[11px] text-muted">PRH 3.1</span>
             </Row>
             <Row label="技术栈" description={PROJECT.stack.join(' · ')}>
               <span className="inline-flex items-center gap-1 text-[11px] text-muted">

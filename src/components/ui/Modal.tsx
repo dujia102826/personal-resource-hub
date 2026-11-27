@@ -17,8 +17,29 @@ interface ModalProps {
   size?: 'sm' | 'md'
 }
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE_SELECTOR =
+  'a[href], button, textarea, input, select, [tabindex]'
+
+/**
+ * 收集「实际可聚焦」的元素。
+ *
+ * 只看选择器不够：`<fieldset disabled>` 会连带禁用内部所有控件，
+ * 而 disabled 控件的 offsetParent 依然存在，用 offsetParent 过滤会把它们当作可聚焦，
+ * 导致焦点循环停在无法聚焦的元素上（提交中/待确认冻结状态就会这样）。
+ */
+function collectFocusable(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((node) => {
+    // 覆盖 disabled 属性与 disabled fieldset 后代（:disabled 对两者都成立）
+    if (node.matches(':disabled')) return false
+    if (node.tabIndex < 0) return false
+    if (node.getAttribute('aria-hidden') === 'true') return false
+    if (node.closest('[inert]')) return false
+    if (node.closest('[aria-hidden="true"]')) return false
+    // display:none / visibility:hidden / 零尺寸都会让 getClientRects 为空
+    if (node.getClientRects().length === 0) return false
+    return true
+  })
+}
 
 export default function Modal({
   open,
@@ -60,24 +81,24 @@ export default function Modal({
 
       const surface = surfaceRef.current
       if (!surface) return
-      const items = [...surface.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (node) => node.offsetParent !== null || node === document.activeElement,
-      )
+      const items = collectFocusable(surface)
       if (items.length === 0) return
 
       const first = items[0]
       const last = items[items.length - 1]
       const active = document.activeElement as HTMLElement | null
+      // 焦点掉到弹窗之外（例如刚被禁用的提交按钮失焦）时也要收回弹窗内
+      const outside = !active || !surface.contains(active)
 
       if (event.shiftKey) {
-        if (active === first || !surface.contains(active)) {
+        if (outside || active === first) {
           event.preventDefault()
           last.focus()
         }
         return
       }
 
-      if (active === last) {
+      if (outside || active === last) {
         event.preventDefault()
         first.focus()
       }
@@ -85,26 +106,82 @@ export default function Modal({
 
     document.addEventListener('keydown', handleKeyDown, true)
 
+    // 弹窗打开期间焦点必须留在弹窗内：控件被禁用（如提交中/待确认冻结）会让焦点掉回 body
+    const handleFocusIn = (event: FocusEvent) => {
+      const surface = surfaceRef.current
+      if (!surface) return
+      const target = event.target as Node | null
+      if (target && (target === surface || surface.contains(target))) return
+      collectFocusable(surface)[0]?.focus()
+    }
+    document.addEventListener('focusin', handleFocusIn, true)
+
+    // 控件被禁用（提交中/待确认冻结）会让已经聚焦的元素失焦并回落到 body：
+    // 此时没有 focusin 事件，需要在 focusout 之后把焦点收回弹窗内的首个可聚焦元素。
+    let disposed = false
+    const handleFocusOut = (event: FocusEvent) => {
+      const surface = surfaceRef.current
+      if (!surface) return
+      const next = event.relatedTarget as Node | null
+      if (next && surface.contains(next)) return
+      window.setTimeout(() => {
+        if (disposed) return
+        const current = surfaceRef.current
+        if (!current) return
+        const active = document.activeElement
+        if (active && current.contains(active)) return
+        collectFocusable(current)[0]?.focus()
+      }, 0)
+    }
+    document.addEventListener('focusout', handleFocusOut, true)
+
+    // 兜底：控件被禁用时浏览器不一定派发 focusout（例如 focused 按钮被 toggle disabled），
+    // 用属性观察者感知 disabled / hidden / inert 变化后再校正一次焦点。
+    const scheduleRecover = () => {
+      window.setTimeout(() => {
+        if (disposed) return
+        const current = surfaceRef.current
+        if (!current) return
+        const active = document.activeElement
+        if (active && current.contains(active) && !active.matches?.(':disabled')) return
+        collectFocusable(current)[0]?.focus()
+      }, 0)
+    }
+    const observer = new MutationObserver(scheduleRecover)
+    const observed = surfaceRef.current
+    if (observed) {
+      observer.observe(observed, {
+        attributes: true,
+        attributeFilter: ['disabled', 'hidden', 'inert', 'aria-hidden'],
+        subtree: true,
+      })
+    }
+
     // 初始焦点优先级：显式 autoFocus > 内容区首个可聚焦元素 > 底部操作区首个按钮 > 关闭按钮
     const timer = window.setTimeout(() => {
       const surface = surfaceRef.current
       if (!surface) return
-      const autofocused = surface.querySelector<HTMLElement>('[data-autofocus="true"], [autofocus]')
-      const bodyFirst = surface
-        .querySelector<HTMLElement>('[data-modal-body]')
-        ?.querySelector<HTMLElement>(FOCUSABLE)
-      const footerFirst = surface
-        .querySelector<HTMLElement>('[data-modal-footer]')
-        ?.querySelector<HTMLElement>(FOCUSABLE)
-      const target =
-        autofocused ?? bodyFirst ?? footerFirst ?? surface.querySelector<HTMLElement>(FOCUSABLE)
+      const focusable = collectFocusable(surface)
+      if (focusable.length === 0) return
+      const body = surface.querySelector<HTMLElement>('[data-modal-body]')
+      const footer = surface.querySelector<HTMLElement>('[data-modal-footer]')
+      const explicit = focusable.find((node) =>
+        node.matches('[data-autofocus="true"], [autofocus]'),
+      )
+      const bodyFirst = body ? focusable.find((node) => body.contains(node)) : undefined
+      const footerFirst = footer ? focusable.find((node) => footer.contains(node)) : undefined
+      const target = explicit ?? bodyFirst ?? footerFirst ?? focusable[0]
       target?.focus()
     }, 0)
 
     return () => {
+      disposed = true
+      observer.disconnect()
       window.clearTimeout(timer)
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', handleKeyDown, true)
+      document.removeEventListener('focusin', handleFocusIn, true)
+      document.removeEventListener('focusout', handleFocusOut, true)
       const previous = restoreRef.current
       restoreRef.current = null
       if (!previous) return

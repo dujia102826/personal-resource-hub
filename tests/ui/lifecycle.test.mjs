@@ -425,6 +425,86 @@ check('3J 重试使用原 requestId', loopRetryCalls.length === 1 && loopRetryCa
 check('3J 重试使用原 payload', loopRetryCalls[0]?.payload?.title === 'Loop Original')
 check('3J 最终清理成功', await evaluate("Object.keys(sessionStorage).every((k) => !k.startsWith('prh:pending-resource-create:v1:'))"))
 
+await evaluate('sessionStorage.clear()')
+await reload()
+await setMode('ambiguous')
+await fillAndSubmit('Pending Focus')
+await waitFor(() => evaluate("document.body.innerText.includes('上次提交结果尚未确认')"))
+await sleep(120)
+
+check('3M 待确认状态冻结表单', await evaluate("document.querySelector('#resource-title')?.matches(':disabled') === true"))
+check(
+  '3M 待确认状态表单控件全部禁用（disabled fieldset）',
+  await evaluate(`(() => {
+    const fieldset = document.querySelector('#add-resource-form fieldset');
+    if (!fieldset) return false;
+    const controls = [...fieldset.querySelectorAll('input, select, textarea, button')];
+    return controls.length > 0 && controls.every((node) => node.matches(':disabled'));
+  })()`),
+)
+
+const pendingFocus = await evaluate(`(() => {
+  const dialog = document.querySelector('[role=dialog]');
+  const active = document.activeElement;
+  return {
+    inside: dialog ? dialog.contains(active) : false,
+    tag: active?.tagName ?? null,
+    label: active?.getAttribute('aria-label') ?? (active?.textContent ?? '').trim().slice(0, 12),
+    disabled: active && typeof active.matches === 'function' ? active.matches(':disabled') : null,
+  };
+})()`)
+check('3M 待确认状态下焦点仍在弹窗内', pendingFocus.inside === true, JSON.stringify(pendingFocus))
+check('3M 待确认状态下焦点不在禁用控件上', pendingFocus.disabled === false, JSON.stringify(pendingFocus))
+
+await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))")
+await sleep(80)
+const pendingTab = await evaluate(`(() => {
+  const dialog = document.querySelector('[role=dialog]');
+  const active = document.activeElement;
+  return {
+    inside: dialog ? dialog.contains(active) : false,
+    disabled: active && typeof active.matches === 'function' ? active.matches(':disabled') : null,
+    label: active?.getAttribute('aria-label') ?? (active?.textContent ?? '').trim().slice(0, 12),
+  };
+})()`)
+check(
+  '3M 待确认状态下 Tab 焦点留在弹窗内且跳过禁用控件',
+  pendingTab.inside === true && pendingTab.disabled === false,
+  JSON.stringify(pendingTab),
+)
+
+await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))")
+await sleep(80)
+const pendingShiftTab = await evaluate(`(() => {
+  const dialog = document.querySelector('[role=dialog]');
+  const active = document.activeElement;
+  return {
+    inside: dialog ? dialog.contains(active) : false,
+    disabled: active && typeof active.matches === 'function' ? active.matches(':disabled') : null,
+  };
+})()`)
+check(
+  '3M 待确认状态下 Shift+Tab 循环仍留在弹窗内',
+  pendingShiftTab.inside === true && pendingShiftTab.disabled === false,
+  JSON.stringify(pendingShiftTab),
+)
+
+await evaluate("document.querySelector('#resource-title')?.focus()")
+await sleep(60)
+check(
+  '3M 直接聚焦被禁用字段不会把焦点带出弹窗',
+  await evaluate(`(() => {
+    const dialog = document.querySelector('[role=dialog]');
+    const active = document.activeElement;
+    return Boolean(dialog) && dialog.contains(active) && active.id !== 'resource-title';
+  })()`),
+)
+
+await evaluate('window.confirm = () => false')
+await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))")
+await sleep(100)
+check('3M 待确认状态下 Esc 需确认后才关闭', await evaluate("Boolean(document.querySelector('[role=dialog]'))"))
+
 console.log('console errors:', errors.length)
 for (const err of errors) console.log('  -', err)
 const failed = results.filter((r) => !r.ok)

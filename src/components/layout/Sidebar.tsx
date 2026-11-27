@@ -12,10 +12,16 @@ interface SidebarProps {
   currentPage: PageId
   onNavigate: (page: PageId) => void
   onAddResource: () => void
+  onSignOut: () => void
 }
 
-export default function Sidebar({ currentPage, onNavigate, onAddResource }: SidebarProps) {
-  const { userEmail, signOut } = useAuth()
+export default function Sidebar({
+  currentPage,
+  onNavigate,
+  onAddResource,
+  onSignOut,
+}: SidebarProps) {
+  const { userEmail } = useAuth()
   const { mode } = useResources()
   const { resolved, setPreference } = useTheme()
 
@@ -88,7 +94,7 @@ export default function Sidebar({ currentPage, onNavigate, onAddResource }: Side
           {userEmail && (
             <button
               type="button"
-              onClick={() => void signOut().catch(() => undefined)}
+              onClick={onSignOut}
               aria-label="退出登录"
               title="退出登录"
               className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-fg"

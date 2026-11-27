@@ -397,6 +397,7 @@ export default function Workspace() {
         currentPage={currentPage}
         onNavigate={navigate}
         onAddResource={() => setDialogOpen(true)}
+        onSignOut={() => void handleSignOut()}
       >
         {content}
       </AppShell>

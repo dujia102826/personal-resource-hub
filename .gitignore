@@ -28,6 +28,9 @@ dist-ssr
 .env.*
 !.env.example
 
+# Visual audit artifacts (screenshots / reports are regenerated, not committed)
+artifacts
+
 # Supabase CLI local state
 supabase/.temp
 supabase/.branches

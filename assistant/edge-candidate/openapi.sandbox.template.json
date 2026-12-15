@@ -1,0 +1,257 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PRH Personal Resource Hub",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "https://bidfsctpnhyfmeugnjfe.supabase.co/functions/v1/prh-assistant"
+    }
+  ],
+  "security": [
+    {
+      "prhOAuth": []
+    }
+  ],
+  "paths": {
+    "/v1/categories": {
+      "get": {
+        "operationId": "listCategories",
+        "summary": "读取账号已有分类",
+        "security": [
+          {
+            "prhOAuth": [
+              "categories:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "需要账号授权"
+          },
+          "403": {
+            "description": "授权范围不足"
+          },
+          "422": {
+            "description": "资源或分类不可用"
+          }
+        }
+      }
+    },
+    "/v1/resources": {
+      "post": {
+        "operationId": "saveResource",
+        "summary": "保存网址到已有分类或未分类",
+        "security": [
+          {
+            "prhOAuth": [
+              "resources:create"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "requestId",
+                  "url",
+                  "title"
+                ],
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "article",
+                      "video",
+                      "tool",
+                      "course",
+                      "document",
+                      "website",
+                      "podcast",
+                      "image",
+                      "other"
+                    ]
+                  },
+                  "categoryId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 30
+                    }
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "201": {
+            "description": "已保存"
+          },
+          "401": {
+            "description": "需要账号授权"
+          },
+          "403": {
+            "description": "授权范围不足"
+          },
+          "422": {
+            "description": "资源或分类不可用"
+          }
+        },
+        "x-openai-isConsequential": true
+      }
+    },
+    "/v1/resources/uncategorized": {
+      "get": {
+        "operationId": "listUncategorized",
+        "summary": "读取最多 20 条待整理资源",
+        "security": [
+          {
+            "prhOAuth": [
+              "resources:organize:preview"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "需要账号授权"
+          },
+          "403": {
+            "description": "授权范围不足"
+          },
+          "422": {
+            "description": "资源或分类不可用"
+          }
+        }
+      }
+    },
+    "/v1/organization/preview": {
+      "post": {
+        "operationId": "previewOrganization",
+        "summary": "预览分类建议",
+        "security": [
+          {
+            "prhOAuth": [
+              "resources:organize:preview"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "suggestions"
+                ],
+                "properties": {
+                  "suggestions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "resourceId",
+                        "categoryId"
+                      ],
+                      "properties": {
+                        "resourceId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "categoryId": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "需要账号授权"
+          },
+          "403": {
+            "description": "授权范围不足"
+          },
+          "422": {
+            "description": "资源或分类不可用"
+          }
+        },
+        "x-openai-isConsequential": false
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "prhOAuth": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://prh-integration.example.invalid/oauth/authorize",
+            "tokenUrl": "https://prh-integration.example.invalid/oauth/token",
+            "scopes": {
+              "categories:read": "读取分类",
+              "resources:create": "保存资源",
+              "resources:organize:preview": "预览整理建议"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -9,10 +9,10 @@ import {
   Moon,
   RotateCcw,
   ShieldCheck,
+  Bot,
   Sun,
   UserRound,
 } from 'lucide-react'
-import BrandMark from '../components/brand/BrandMark'
 import Button from '../components/ui/Button'
 import PageHeader from '../components/ui/PageHeader'
 import { PROJECT } from '../config/project'
@@ -22,6 +22,8 @@ import { initialResources } from '../data/resources'
 import { useTheme } from '../hooks/useTheme'
 import { cn } from '../lib/utils'
 import { promptInstall, useInstallState } from '../pwa'
+import AssistantSettingsPage from './AssistantSettingsPage'
+import { assistantManagementOrigin } from '../config/assistantManagement'
 
 interface SettingsPageProps {
   mode: DataMode
@@ -36,7 +38,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }
   { value: 'dark', label: '深色', icon: Moon },
 ]
 
-type Section = 'account' | 'data' | 'about' | null
+type Section = 'account' | 'data' | 'about' | 'assistants' | null
 
 /**
  * 3.2 我的：账号卡片 + 分组设置列表。
@@ -47,6 +49,8 @@ export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }
   const isDemo = mode === 'demo'
   const { preference, resolved, setPreference } = useTheme()
   const [section, setSection] = useState<Section>(null)
+
+  if (section === 'assistants') return <AssistantSettingsPage onBack={() => setSection(null)} />
 
   if (section) {
     return (
@@ -66,9 +70,9 @@ export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }
       <PageHeader title="我的" subtitle={isDemo ? '演示模式 · 无需登录' : '账号与偏好设置'} />
 
       <section className="prh-card flex items-center gap-3 p-3.5">
-        <BrandMark size={44} />
+        <img src="/brand/xiaobai-default.png" alt="" width={56} height={56} className="size-14 rounded-2xl bg-brand-soft object-contain" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] leading-5 font-semibold text-fg">
+          <p className="break-all text-[15px] leading-5 font-semibold text-fg">
             {userEmail ?? '演示访客'}
           </p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-4 text-muted">
@@ -83,7 +87,7 @@ export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }
           </p>
         </div>
         {userEmail && (
-          <Button variant="secondary" size="sm" onClick={onSignOut}>
+          <Button variant="secondary" size="sm" aria-label="退出登录" onClick={onSignOut}>
             <LogOut className="size-4" strokeWidth={1.8} aria-hidden="true" />
             退出
           </Button>
@@ -99,6 +103,11 @@ export default function SettingsPage({ mode, userEmail, onResetDemo, onSignOut }
         />
       </SectionGroup>
 
+      {!isDemo && userEmail && assistantManagementOrigin && (
+        <SectionGroup title="AI 助手">
+          <NavRow icon={Bot} label="AI 助手" description="管理助手连接与授权" onClick={() => setSection('assistants')} />
+        </SectionGroup>
+      )}
       <SectionGroup title="主题与外观" id="theme-heading">
         <div className="px-3.5 pt-2.5 pb-3">
           <div
@@ -220,7 +229,7 @@ function SectionPage({
   onResetDemo,
   onBack,
 }: {
-  section: Exclude<Section, null>
+  section: Exclude<Section, null | 'assistants'>
   isDemo: boolean
   userEmail: string | null
   resolved: 'light' | 'dark'
@@ -235,7 +244,7 @@ function SectionPage({
         ? '可安装到桌面，入口在本页底部'
         : '当前环境未提供安装入口'
 
-  const titles: Record<Exclude<Section, null>, string> = {
+  const titles: Record<Exclude<Section, null | 'assistants'>, string> = {
     account: '账号与资料',
     data: '安全与隐私',
     about: '关于 PRH',
@@ -350,3 +359,4 @@ function InfoRow({ label, value }: { label: string; value: string }) {
     </div>
   )
 }
+

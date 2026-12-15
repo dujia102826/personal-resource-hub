@@ -26,7 +26,7 @@ if (process.env.PWA_SKIP_BUILD !== '1') {
 }
 
 const PORT = Number(process.env.PWA_PORT ?? 4199)
-const ORIGIN = `http://localhost:${PORT}`
+const ORIGIN = `http://127.0.0.1:${PORT}`
 const dist = resolve('dist')
 const checker = makeChecker()
 const check = checker.check
@@ -51,7 +51,7 @@ async function startServer() {
   if (server) return
   server = spawn(
     process.execPath,
-    ['node_modules/vite/bin/vite.js', 'preview', '--host', 'localhost', '--port', String(PORT), '--strictPort'],
+    ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
     { stdio: 'ignore', windowsHide: true },
   )
   await waitHttp(`${ORIGIN}/sw.js`)

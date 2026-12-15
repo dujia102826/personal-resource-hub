@@ -131,7 +131,7 @@ export default function FavoritesPage({
         emptyState={
           favorites.length === 0 ? (
             <EmptyState
-              seal
+              illustration="favorite"
               title="还没有收藏"
               description="在资源上点星标，需要时常看的内容就会集中到这里。"
               action={

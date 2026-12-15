@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PRH 个人资源中心</string>
+    <string name="title_activity_main">PRH 个人资源中心</string>
+    <string name="package_name">com.personalresourcehub.prh</string>
+    <string name="custom_url_scheme">com.personalresourcehub.prh</string>
+</resources>

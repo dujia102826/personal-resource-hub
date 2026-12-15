@@ -132,7 +132,7 @@ export default function ResourceDetailPage({
             href={resource.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <ExternalLink className="size-4" strokeWidth={1.8} aria-hidden="true" />
             打开链接

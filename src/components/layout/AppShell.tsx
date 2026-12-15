@@ -9,8 +9,7 @@ interface AppShellProps {
   currentPage: PageId
   onNavigate: (page: PageId) => void
   onAddResource: () => void
-  /** 退出登录：与「我的」页共用同一处理流程，失败时由上层统一提示错误 */
-  onSignOut: () => void
+  detailOpen?: boolean
   children: ReactNode
 }
 
@@ -18,7 +17,7 @@ export default function AppShell({
   currentPage,
   onNavigate,
   onAddResource,
-  onSignOut,
+  detailOpen = false,
   children,
 }: AppShellProps) {
   const { mode } = useResources()
@@ -29,11 +28,10 @@ export default function AppShell({
         currentPage={currentPage}
         onNavigate={onNavigate}
         onAddResource={onAddResource}
-        onSignOut={onSignOut}
       />
 
       <div className="lg:pl-64">
-        <MobileTopBar onAddResource={onAddResource} />
+        {!detailOpen && <MobileTopBar onAddResource={onAddResource} />}
         <main className="prh-main-bottom mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 lg:px-8 lg:pt-7">
           {mode === 'demo' && (
             /* 3.2：演示提示压缩成一行，但保留「刷新后恢复初始数据」这一关键信息 */
@@ -46,7 +44,7 @@ export default function AppShell({
         </main>
       </div>
 
-      <BottomNav currentPage={currentPage} onNavigate={onNavigate} />
+      {!detailOpen && <BottomNav currentPage={currentPage} onNavigate={onNavigate} />}
     </div>
   )
 }

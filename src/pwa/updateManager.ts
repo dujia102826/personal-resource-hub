@@ -69,8 +69,12 @@ export function isReloadDeferred(): boolean {
 }
 
 export function initPwa() {
-  initInstallPrompt()
   initOnlineWatcher()
+  if (import.meta.env.MODE === 'android') {
+    setStatus('unsupported')
+    return
+  }
+  initInstallPrompt()
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     setStatus('unsupported')
     return

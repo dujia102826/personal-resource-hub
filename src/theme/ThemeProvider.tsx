@@ -48,7 +48,7 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
     root.dataset.theme = resolved
     root.style.colorScheme = resolved
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#111827' : '#F5F7FA')
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#12152E' : '#F5F6FB')
   }, [resolved])
 
   // 监听系统主题变化（仅在事件回调中更新状态）

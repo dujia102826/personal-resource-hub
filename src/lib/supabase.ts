@@ -32,7 +32,7 @@ export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: (url) => url.searchParams.get('prh-recovery') !== '1',
       },
     })
   : null

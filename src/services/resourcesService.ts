@@ -89,25 +89,87 @@ export interface CreateResourceRequest extends NewResource {
 }
 
 
-/** RPC 直接返回完整资源；不再执行二次 SELECT。 */
+const LEGACY_UNCERTAIN = '旧版接口的保存结果尚未确认。请先到资源列表核对，避免重复创建。'
+
+export function legacyCreateIsUnconfirmed(requestId: string | null): boolean {
+  if (!requestId) return false
+  try {
+    return localStorage.getItem('prh:legacy-create:' + requestId) === 'sent'
+  } catch {
+    return false
+  }
+}
+
 export async function createResource(input: CreateResourceRequest): Promise<Resource> {
   const client = requireSupabase()
+  const key = 'prh:legacy-create:' + input.requestId
+  let receipt: string | null
+  try {
+    receipt = localStorage.getItem(key)
+  } catch {
+    throw new DataServiceError('无法检查本地保存记录，请确认应用存储可用后再试。')
+  }
+  if (receipt === 'sent') throw new ResourceCreateAmbiguousError(LEGACY_UNCERTAIN)
+  if (receipt) {
+    const saved = await getResource(receipt).catch(() => null)
+    if (saved) return saved
+    throw new ResourceCreateAmbiguousError('资源已提交，但暂时无法读取详情。请先刷新资源列表。')
+  }
+  const args = {
+    p_title: input.title,
+    p_url: input.url,
+    p_type: input.type,
+    p_description: input.description,
+    p_note: input.note,
+    p_category_id: input.categoryId,
+    p_tags: input.tags,
+  }
 
   let response: Awaited<ReturnType<typeof client.rpc<'create_resource_v2'>>>
   try {
     response = await client.rpc('create_resource_v2', {
-      p_title: input.title,
-      p_url: input.url,
-      p_type: input.type,
-      p_description: input.description,
-      p_note: input.note,
-      p_category_id: input.categoryId,
-      p_tags: input.tags,
+      ...args,
       p_request_id: input.requestId,
     })
   } catch {
     // 网络中断/超时：服务端可能已经提交，不能按确定失败处理。
     throw new ResourceCreateAmbiguousError()
+  }
+
+  if (response.status === 404 && response.error?.code === 'PGRST202') {
+    try {
+      // V2 did not execute. Mark the non-idempotent call before sending it.
+      if (localStorage.getItem(key) !== null) throw new Error('Request already marked')
+      localStorage.setItem(key, 'sent')
+      if (localStorage.getItem(key) !== 'sent') throw new Error('Request marker unavailable')
+    } catch {
+      throw new ResourceCreateAmbiguousError(LEGACY_UNCERTAIN)
+    }
+    let legacy: Awaited<ReturnType<typeof client.rpc<'create_resource'>>>
+    try {
+      legacy = await client.rpc('create_resource', args)
+    } catch {
+      throw new ResourceCreateAmbiguousError(LEGACY_UNCERTAIN)
+    }
+    if (legacy.error && isDefinitiveResourceCreateError(legacy.error)) {
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        throw new ResourceCreateAmbiguousError(LEGACY_UNCERTAIN)
+      }
+      throw toDataServiceError(legacy.error, '保存资源失败。')
+    }
+    if (legacy.error || typeof legacy.data !== 'string' || !legacy.data) {
+      throw new ResourceCreateAmbiguousError(LEGACY_UNCERTAIN)
+    }
+    try {
+      localStorage.setItem(key, legacy.data)
+    } catch {
+      // The preflight marker still protects this request.
+    }
+    const saved = await getResource(legacy.data).catch(() => null)
+    if (saved) return saved
+    throw new ResourceCreateAmbiguousError('资源已提交，但暂时无法读取详情。请先刷新资源列表。')
   }
 
   if (response.error) {

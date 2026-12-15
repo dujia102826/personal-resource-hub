@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { connect, makeChecker, sleep } from './lib/cdp.mjs'
 
 const PORT = Number(process.env.PWA_SIGNOUT_PORT ?? 4197)
-const HARNESS = `http://127.0.0.1:${PORT}/tests/pwa/harness/signout-harness.html`
+const HARNESS = `${process.env.PRH_UI_HARNESS_ORIGIN ?? `http://127.0.0.1:${PORT}`}/tests/pwa/harness/signout-harness.html`
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
-const server = spawn(
+const server = process.env.PRH_UI_HARNESS_ORIGIN ? null : spawn(
   process.execPath,
   [REPO_ROOT + 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
   { stdio: 'ignore', windowsHide: true, cwd: REPO_ROOT },
@@ -50,8 +50,10 @@ try {
   await sleep(1500)
 
   await waitFor(`window.__harnessReady === true`, 20000, 'harness ready')
+  await evaluate(`[...document.querySelectorAll('nav[aria-label="主导航"] button')].find(button => button.innerText.trim() === '我的').click()`)
   await waitFor(`!!document.querySelector('[aria-label="退出登录"]')`, 20000, '退出登录按钮挂载')
   check('真实 Workspace 挂载后渲染出退出登录入口', true)
+  check('退出登录入口只存在于我的页面', await evaluate(`document.querySelectorAll('[aria-label="退出登录"]').length === 1`))
 
   // 1. 延迟成功路径：开始置位、进行中闸门阻塞、结束清除、无虚假成功提示
   const delayed = await evaluate(`(async () => {
@@ -115,5 +117,5 @@ try {
   const { failed: failures } = checker.summary()
   process.exit(failures === 0 ? 0 : 1)
 } finally {
-  server.kill()
+  server?.kill()
 }

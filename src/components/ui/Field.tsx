@@ -7,7 +7,7 @@ import type {
 import { cn } from '../../lib/utils'
 
 const FIELD_BASE =
-  'w-full rounded-[10px] border border-line bg-surface text-sm text-fg placeholder:text-muted/80 transition-colors focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted'
+  'w-full rounded-xl border border-line-strong bg-surface text-sm text-fg placeholder:text-muted/80 transition-colors focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted'
 
 interface FieldProps {
   label: string
@@ -55,11 +55,11 @@ export function Field({
 }
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(FIELD_BASE, 'h-11 px-3', className)} {...props} />
+  return <input className={cn(FIELD_BASE, 'h-12 px-3', className)} {...props} />
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(FIELD_BASE, 'h-11 px-2.5', className)} {...props} />
+  return <select className={cn(FIELD_BASE, 'h-12 px-2.5', className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

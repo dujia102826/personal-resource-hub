@@ -1,4 +1,5 @@
 import type { AuthError, Session } from '@supabase/supabase-js'
+import { Capacitor } from '@capacitor/core'
 import { requireSupabase, supabase } from '../lib/supabase'
 import { DataServiceError } from './errors'
 
@@ -59,7 +60,7 @@ export async function signUpWithPassword(
   const { data, error } = await client.auth.signUp({
     email: email.trim(),
     password,
-    options: { emailRedirectTo: window.location.origin },
+    options: Capacitor.isNativePlatform() ? undefined : { emailRedirectTo: window.location.origin },
   })
 
   if (error) throw toAuthError(error)

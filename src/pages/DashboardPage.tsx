@@ -14,6 +14,8 @@ interface DashboardPageProps {
   onOpenResource: (id: string) => void
   onToggleFavorite: (id: string) => void
   onNavigate: (page: PageId) => void
+  onOpenTags?: () => void
+  totalTags?: number
 }
 
 function greetingFor(hour: number) {
@@ -34,6 +36,8 @@ export default function DashboardPage({
   onOpenResource,
   onToggleFavorite,
   onNavigate,
+  onOpenTags,
+  totalTags,
 }: DashboardPageProps) {
   const [now] = useState(() => new Date())
   const [query, setQuery] = useState('')
@@ -72,11 +76,11 @@ export default function DashboardPage({
     <div className="space-y-4">
       <section>
         <p className="text-[12px] leading-4 font-medium tracking-wide text-muted">{today}</p>
-        <h1 className="mt-1 text-[21px] leading-7 font-semibold tracking-tight text-fg">
+        <h1 className="mt-1 text-2xl leading-8 font-semibold tracking-tight text-fg">
           {greetingFor(now.getHours())}，欢迎回到 PRH
         </h1>
         <p className="mt-1 text-[13px] leading-5 text-muted">
-          把散落在各处的资源收好，需要时一秒找回来。
+          搜索、整理和再次访问你的资源。
         </p>
       </section>
 
@@ -97,20 +101,20 @@ export default function DashboardPage({
             onClick: () => onNavigate('resources'),
           },
           {
-            key: 'categories',
-            label: '分类',
-            value: categories.length,
-            actionLabel: '查看分类与标签',
-            onClick: () => onNavigate('categories'),
-          },
-          {
             key: 'favorites',
             label: '收藏',
             value: favoriteCount,
             actionLabel: '查看收藏',
             onClick: () => onNavigate('favorites'),
           },
-          { key: 'tags', label: '标签', value: tagCount },
+          {
+            key: 'categories',
+            label: '分类',
+            value: categories.length,
+            actionLabel: '查看分类与标签',
+            onClick: () => onNavigate('categories'),
+          },
+          { key: 'tags', label: '标签', value: totalTags ?? tagCount, onClick: onOpenTags ?? (() => onNavigate('categories')) },
         ]}
       />
 
@@ -145,7 +149,6 @@ export default function DashboardPage({
               />
             ) : (
               <EmptyState
-                seal
                 title="还没有资源"
                 description="点右上角的加号，添加第一条资源。"
               />

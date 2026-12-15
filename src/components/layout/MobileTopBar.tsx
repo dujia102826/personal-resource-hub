@@ -15,7 +15,7 @@ export default function MobileTopBar({ onAddResource }: MobileTopBarProps) {
   const { resolved, setPreference } = useTheme()
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-line bg-surface/94 px-3 backdrop-blur lg:hidden">
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-line bg-surface px-4 lg:hidden">
       <div className="flex min-w-0 items-center gap-2">
         <BrandMark size={26} />
         <div className="flex min-w-0 items-baseline gap-1.5">
@@ -43,7 +43,7 @@ export default function MobileTopBar({ onAddResource }: MobileTopBarProps) {
           type="button"
           onClick={onAddResource}
           aria-label="添加资源"
-          className="grid size-11 place-items-center rounded-[10px] bg-primary text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="grid size-11 place-items-center rounded-[10px] bg-primary text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Plus className="size-[18px]" strokeWidth={2.2} />
         </button>

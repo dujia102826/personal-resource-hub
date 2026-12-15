@@ -276,7 +276,10 @@ check(
   homepageEntry.visibleAddButtons === 0 && homepageEntry.topPlus,
   JSON.stringify(homepageEntry),
 )
-check('首页统计合并为一条横向区域', await evaluate(`document.querySelectorAll('main button[aria-label$="查看"], main .grid.grid-cols-4').length >= 1 && !document.body.innerText.includes('全部资源数量')`))
+check('首页展示可交互的 2×2 统计卡', await evaluate(`(() => {
+  const grid = document.querySelector('main [data-prh-stats]');
+  return grid?.querySelectorAll('button').length === 4 && getComputedStyle(grid).gridTemplateColumns.split(' ').length === 2;
+})()`))
 
 const navScroll = await evaluate(`(async () => {
   const click = (label) => {

@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { connect, makeChecker, sleep } from './lib/cdp.mjs'
 
 const PORT = Number(process.env.PWA_HARNESS_PORT ?? 4196)
-const ORIGIN = `http://127.0.0.1:${PORT}`
+const ORIGIN = process.env.PRH_UI_HARNESS_ORIGIN ?? `http://127.0.0.1:${PORT}`
 const HARNESS = `${ORIGIN}/tests/pwa/harness/pending-harness.html`
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
-const server = spawn(
+const server = process.env.PRH_UI_HARNESS_ORIGIN ? null : spawn(
   process.execPath,
   [REPO_ROOT + 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
   { stdio: 'ignore', windowsHide: true, cwd: REPO_ROOT },
@@ -105,5 +105,6 @@ check(
 )
 check('请求结束后闸门恢复空闲', gateCheck.afterDone === false && gateCheck.flag === null, JSON.stringify(gateCheck))
 const { failed } = checker.summary()
-server.kill()
+server?.kill()
 process.exit(failed === 0 ? 0 : 1)
+

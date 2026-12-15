@@ -1,6 +1,5 @@
 import { Inbox, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { SealEmptyArt } from '../brand/BrandMark'
 
 interface EmptyStateProps {
   title: string
@@ -8,7 +7,7 @@ interface EmptyStateProps {
   icon?: LucideIcon
   action?: ReactNode
   /** 使用小海豹插画替代图标（首页/收藏/搜索无结果等主空态） */
-  seal?: boolean
+  illustration?: 'favorite' | 'welcome' | 'search-empty'
 }
 
 export default function EmptyState({
@@ -16,19 +15,13 @@ export default function EmptyState({
   description,
   icon: Icon = Inbox,
   action,
-  seal = false,
+  illustration,
 }: EmptyStateProps) {
   return (
-    <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-[14px] border border-dashed border-line bg-surface px-6 py-12 text-center">
-      {seal && (
-        <div
-          aria-hidden="true"
-          className="prh-grid-texture pointer-events-none absolute inset-0 opacity-40"
-        />
-      )}
+    <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface px-6 py-12 text-center">
       <div className="relative flex flex-col items-center">
-        {seal ? (
-          <SealEmptyArt size={132} />
+        {illustration ? (
+          <img src={`/brand/xiaobai-${illustration}.png`} alt="" width={144} height={144} className="size-36 object-contain" />
         ) : (
           <span className="grid size-12 place-items-center rounded-2xl bg-subtle text-muted">
             <Icon className="size-5" strokeWidth={1.8} />

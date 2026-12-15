@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { resourceTypeOptions } from '../config/resourceTypes'
 import { getErrorMessage, isAmbiguousResourceCreateError } from '../services/errors'
+import { legacyCreateIsUnconfirmed } from '../services/resourcesService'
 import { MAX_RESOURCE_TAGS, getTagNameError, splitTags } from '../lib/utils'
 import { createRequestId } from '../lib/requestId'
 import {
@@ -21,6 +22,7 @@ interface AddResourceDialogProps {
   categories: Category[]
   mode?: 'create' | 'edit'
   initialResource?: Resource
+  initialCategoryId?: string
   onClose: () => void
   onSubmit: (resource: NewResource, requestId?: string) => Promise<void>
   onCleanupWarning?: (message: string) => void
@@ -44,6 +46,7 @@ export default function AddResourceDialog({
   categories,
   mode = 'create',
   initialResource,
+  initialCategoryId,
   onClose,
   onSubmit,
   onCleanupWarning,
@@ -60,7 +63,7 @@ export default function AddResourceDialog({
   const [cleanupFailed, setCleanupFailed] = useState(false)
   const [successCleanupFailed, setSuccessCleanupFailed] = useState(false)
   const [form, setForm] = useState<FormState>(() =>
-    createInitialForm(categories, initialResource, pendingDraft?.payload),
+    createInitialForm(categories, initialResource, pendingDraft?.payload, initialCategoryId),
   )
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -379,7 +382,8 @@ export default function AddResourceDialog({
             type="submit"
             form="add-resource-form"
             className="flex-1"
-            disabled={submitting || pendingCorrupt || pendingUnavailable || cleanupFailed || successCleanupFailed}
+            disabled={submitting || pendingCorrupt || pendingUnavailable || cleanupFailed || successCleanupFailed ||
+              (uncertain && legacyCreateIsUnconfirmed(requestIdRef.current))}
           >
             {submitting ? '保存中…' : isEditing ? '保存修改' : '保存资源'}
           </Button>
@@ -582,8 +586,9 @@ export default function AddResourceDialog({
 
         {uncertain && (
           <p className="mt-3 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-xs leading-5 text-warn">
-            上次提交结果尚未确认，资源可能已经保存。请在本弹窗内直接重试，重试会复用同一请求标识，
-            不会重复创建。
+            {legacyCreateIsUnconfirmed(requestIdRef.current)
+              ? '兼容接口的保存结果尚未确认。请先保留网址与备注，返回资源列表核对后再决定是否重新添加。'
+              : '上次提交结果尚未确认。再次提交会复用同一请求标识，或读取已保存资源。'}
           </p>
         )}
 
@@ -602,6 +607,7 @@ function createInitialForm(
   categories: Category[],
   resource?: Resource,
   pendingPayload?: NewResource,
+  initialCategoryId?: string,
 ): FormState {
   const source = pendingPayload ?? resource
   return {
@@ -609,7 +615,9 @@ function createInitialForm(
     url: source?.url ?? '',
     type: source?.type ?? 'article',
     description: source?.description ?? '',
-    categoryId: source ? (source.categoryId ?? '') : (categories[0]?.id ?? ''),
+    categoryId: source ? (source.categoryId ?? '') :
+      initialCategoryId === 'uncategorized' ? '' :
+      (categories.find((category) => category.id === initialCategoryId)?.id ?? categories[0]?.id ?? ''),
     tags: source?.tags.join(', ') ?? '',
     note: source?.note ?? '',
   }

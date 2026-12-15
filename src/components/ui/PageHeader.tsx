@@ -18,7 +18,7 @@ export default function PageHeader({ title, subtitle, action, className }: PageH
   return (
     <div className={cn('flex items-center justify-between gap-3', className)}>
       <div className="min-w-0">
-        <h1 className="truncate text-[21px] leading-7 font-semibold tracking-tight text-fg">
+        <h1 className="text-2xl leading-8 font-semibold tracking-tight text-fg">
           {title}
         </h1>
         {subtitle && <p className="mt-0.5 truncate text-[13px] leading-5 text-muted">{subtitle}</p>}

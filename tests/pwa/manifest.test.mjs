@@ -33,7 +33,7 @@ check('start_url 与 scope 为根路径', manifest.start_url === '/' && manifest
 check('语言为 zh-CN', manifest.lang === 'zh-CN', manifest.lang)
 check(
   '主题色与背景色为浅色基底',
-  manifest.theme_color.toUpperCase() === '#F5F7FA' && manifest.background_color.toUpperCase() === '#F5F7FA',
+  manifest.theme_color.toUpperCase() === '#F5F6FB' && manifest.background_color.toUpperCase() === '#F5F6FB',
   `${manifest.theme_color} / ${manifest.background_color}`,
 )
 

@@ -1,0 +1,15 @@
+{
+  "appId": "com.personalresourcehub.prh",
+  "appName": "PRH 个人资源中心",
+  "webDir": "dist-android",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "loggingBehavior": "none",
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}

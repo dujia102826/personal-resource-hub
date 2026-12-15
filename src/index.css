@@ -22,6 +22,7 @@
   --color-subtle: var(--prh-subtle);
   --color-line: var(--prh-line);
   --color-line-strong: var(--prh-line-strong);
+  --color-on-primary: var(--prh-on-primary);
   --color-primary: var(--prh-primary);
   --color-primary-hover: var(--prh-primary-hover);
   --color-brand: var(--prh-brand);
@@ -46,25 +47,25 @@
 :root {
   color-scheme: light;
 
-  --prh-bg: #f5f7fa;
+  --prh-bg: #F5F6FB;
   --prh-surface: #ffffff;
-  --prh-surface-muted: #fafbfd;
-  --prh-fg: #202938;
-  --prh-muted: #5c6c82;
-  --prh-subtle: #edf1fd;
-  --prh-line: #e5e9f1;
-  --prh-line-strong: #d5dce8;
-  --prh-primary: #3d5cc9;
-  --prh-primary-hover: #3550b4;
-  --prh-brand: #5275e5;
-  --prh-brand-soft: #eef2ff;
+  --prh-surface-muted: #F7F8FD;
+  --prh-fg: #1A1D29;
+  --prh-muted: #656D7B;
+  --prh-subtle: #EDF0FA;
+  --prh-line: #E1E5EF;
+  --prh-line-strong: #858DA0;
+  --prh-primary: #2F54EB;
+  --prh-primary-hover: #2545CA;
+  --prh-brand: #2F54EB;
+  --prh-brand-soft: #E8EEFF;
   /* 文本/图标用色：与 primary 同色但在浅色底上达到 6:1 */
-  --prh-accent: #3d5cc9;
-  --prh-favorite: #b38200;
+  --prh-accent: #2F54EB;
+  --prh-favorite: #F5B301;
   /* 收藏徽标内文字：在 favorite-soft 上达到 4.5:1 */
   --prh-favorite-text: #8a6500;
   --prh-favorite-soft: #fdf5e3;
-  --prh-danger: #b91c1c;
+  --prh-danger: #DC2626;
   --prh-danger-hover: #a11919;
   --prh-danger-soft: #fdf1f1;
   --prh-danger-line: #f2cccc;
@@ -75,29 +76,31 @@
   /* 3.2：阴影只做极轻的分层提示，不再有"浮起"感 */
   --prh-shadow-card: 0 1px 2px rgb(32 41 56 / 0.04);
   --prh-shadow-raised: 0 6px 20px -16px rgb(32 41 56 / 0.28);
+  --prh-on-primary: #FFFFFF;
+  --prh-splash: #2F54EB;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --prh-bg: #111827;
-  --prh-surface: #1f2937;
-  --prh-surface-muted: #24303f;
-  --prh-fg: #f1f5f9;
-  --prh-muted: #a8b4c8;
-  --prh-subtle: #293750;
-  --prh-line: #354153;
-  --prh-line-strong: #435269;
-  --prh-primary: #3d5cc9;
-  --prh-primary-hover: #4a6ad6;
-  --prh-brand: #5275e5;
-  --prh-brand-soft: #232f45;
+  --prh-bg: #12152E;
+  --prh-surface: #1B1F3A;
+  --prh-surface-muted: #202542;
+  --prh-fg: #F2F3F5;
+  --prh-muted: #A4ADC2;
+  --prh-subtle: #222845;
+  --prh-line: #2A2F4A;
+  --prh-line-strong: #7883A0;
+  --prh-primary: #5B7CFF;
+  --prh-primary-hover: #7290FF;
+  --prh-brand: #5B7CFF;
+  --prh-brand-soft: #263457;
   /* 深色底上的文本/图标用浅蓝，保证 4.5:1 以上 */
-  --prh-accent: #9bb0f7;
-  --prh-favorite: #fbbf24;
+  --prh-accent: #7793FF;
+  --prh-favorite: #F5B301;
   --prh-favorite-text: #fbbf24;
   --prh-favorite-soft: #2f2a1c;
-  --prh-danger: #fca5a5;
+  --prh-danger: #F87171;
   --prh-danger-hover: #f8b4b4;
   --prh-danger-soft: #2f2124;
   --prh-danger-line: #553038;
@@ -107,6 +110,7 @@
 
   --prh-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
   --prh-shadow-raised: 0 8px 24px -18px rgb(0 0 0 / 0.7);
+  --prh-on-primary: #12152E;
 }
 
 @layer base {
@@ -147,14 +151,16 @@
 }
 
 @layer utilities {
+  .prh-splash {
+    background: var(--prh-splash);
+  }
   /* 卡片：12px 圆角 + 1px 细边 + 极轻阴影 */
   .prh-card {
-    @apply rounded-[12px] border border-line bg-surface;
-    box-shadow: var(--prh-shadow-card);
+    @apply rounded-2xl border border-line bg-surface;
   }
 
   .prh-panel {
-    @apply rounded-[12px] border border-line bg-surface;
+    @apply rounded-2xl border border-line bg-surface;
     box-shadow: var(--prh-shadow-raised);
   }
 

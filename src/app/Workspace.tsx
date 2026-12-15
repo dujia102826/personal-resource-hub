@@ -56,6 +56,8 @@ export default function Workspace() {
 
   const [route, setRoute] = useState<Route>({ page: 'dashboard' })
   const [returnTo, setReturnTo] = useState<Route>({ page: 'resources' })
+  const returnScroll = useRef<number | null>(null)
+  const detailScroll = useRef(0)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingResource, setEditingResource] = useState<Resource | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Resource | null>(null)
@@ -83,7 +85,8 @@ export default function Workspace() {
   }, [activeUserId])
 
   useEffect(() => {
-    window.scrollTo({ top: 0 })
+    window.scrollTo({ top: returnScroll.current ?? 0 })
+    returnScroll.current = null
   }, [route])
 
   useEffect(() => {
@@ -106,11 +109,13 @@ export default function Workspace() {
   }
 
   const openResource = (id: string) => {
+    detailScroll.current = window.scrollY
     setReturnTo(route)
     setRoute({ page: 'detail', resourceId: id })
   }
 
   const closeDetail = () => {
+    returnScroll.current = detailScroll.current
     setRoute(returnTo.page === 'detail' ? { page: 'resources' } : returnTo)
   }
 
@@ -310,26 +315,21 @@ export default function Workspace() {
             onOpenResource={openResource}
             onToggleFavorite={(id) => void handleToggleFavorite(id)}
             onNavigate={navigate}
+            onOpenTags={() => setRoute({ page: 'categories', categoryTab: 'tags' })}
+            totalTags={tags.length}
           />
         )
         break
 
       case 'resources':
-        content = (
-          <ResourcesPage
-            key={route.categoryId ?? 'all'}
-            resources={resources}
-            categories={categories}
-            initialCategoryId={route.categoryId}
-            onOpenResource={openResource}
-            onToggleFavorite={(id) => void handleToggleFavorite(id)}
-          />
-        )
+        content = null
         break
 
       case 'categories':
         content = (
           <CategoriesPage
+            key={route.categoryTab ?? 'categories'}
+            initialTab={route.categoryTab}
             categories={categories}
             resources={resources}
             onOpenCategory={(categoryId) => setRoute({ page: 'resources', categoryId })}
@@ -409,14 +409,27 @@ export default function Workspace() {
     }
   }
 
+  const resourceRoute = route.page === 'resources' ? route :
+    route.page === 'detail' && returnTo.page === 'resources' ? returnTo : null
+
   return (
     <>
       <AppShell
         currentPage={currentPage}
         onAddResource={() => setDialogOpen(true)}
         onNavigate={navigate}
-        onSignOut={() => void handleSignOut()}
+        detailOpen={route.page === 'detail'}
       >
+        {status === 'ready' && resourceRoute && (
+          <div hidden={route.page === 'detail'}>
+            <ResourcesPage key={resourceRoute.categoryId ?? 'all'}
+              resources={resources} categories={categories}
+              initialCategoryId={resourceRoute.categoryId}
+              onAdd={() => setDialogOpen(true)}
+              onOpenResource={openResource}
+              onToggleFavorite={(id) => void handleToggleFavorite(id)} />
+          </div>
+        )}
         {content}
       </AppShell>
 
@@ -428,6 +441,7 @@ export default function Workspace() {
           categories={categories}
           mode={editingResource ? 'edit' : 'create'}
           initialResource={editingResource ?? undefined}
+          initialCategoryId={route.page === 'resources' ? route.categoryId : undefined}
           onClose={() => {
             setDialogOpen(false)
             setEditingResource(null)

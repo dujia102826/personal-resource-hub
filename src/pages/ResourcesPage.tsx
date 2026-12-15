@@ -28,6 +28,7 @@ interface ResourcesPageProps {
   categories: Category[]
   /** 从「分类」页点进来的初始分类 */
   initialCategoryId?: string
+  onAdd?: () => void
   onOpenResource: (id: string) => void
   onToggleFavorite: (id: string) => void
 }
@@ -40,6 +41,7 @@ export default function ResourcesPage({
   resources,
   categories,
   initialCategoryId,
+  onAdd,
   onOpenResource,
   onToggleFavorite,
 }: ResourcesPageProps) {
@@ -68,7 +70,8 @@ export default function ResourcesPage({
   const filteredResources = useMemo(() => {
     const matched = resources.filter((resource) => {
       if (type !== 'all' && resource.type !== type) return false
-      if (categoryId !== 'all' && resource.categoryId !== categoryId) return false
+      if (categoryId === 'uncategorized' ? Boolean(resource.categoryId) :
+          categoryId !== 'all' && resource.categoryId !== categoryId) return false
       if (tag && !resource.tags.some((name) => name === tag)) return false
       if (!keyword) return true
       return [resource.title, resource.description, resource.note, resource.url, ...resource.tags]
@@ -177,7 +180,7 @@ export default function ResourcesPage({
             <SlidersHorizontal className="size-4" strokeWidth={1.9} aria-hidden="true" />
             筛选
             {drawerFilterCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-[11px] leading-4 text-white tabular-nums">
+              <span className="rounded-full bg-primary px-1.5 text-[11px] leading-4 text-on-primary tabular-nums">
                 {drawerFilterCount}
               </span>
             )}
@@ -189,6 +192,9 @@ export default function ResourcesPage({
         <div className="flex flex-wrap items-center gap-1.5" aria-label="已选筛选条件">
           {activeCategory && (
             <ActiveChip onRemove={() => setCategoryId('all')}>分类：{activeCategory.name}</ActiveChip>
+          )}
+          {categoryId === 'uncategorized' && (
+            <ActiveChip onRemove={() => setCategoryId('all')}>未分类</ActiveChip>
           )}
           {tag && <ActiveChip onRemove={() => setTag(null)}>标签：{tag}</ActiveChip>}
           {type !== 'all' && (
@@ -214,8 +220,14 @@ export default function ResourcesPage({
         onToggleFavorite={onToggleFavorite}
         layout={layout}
         emptyState={
-          hasFilters ? (
+          activeCategory && !keyword && type === 'all' && !tag &&
+          !resources.some((resource) => resource.categoryId === activeCategory.id) ? (
+            <EmptyState illustration="welcome" title="这个分类还没有资源"
+              description="添加资源，把相关内容归到这里。"
+              action={onAdd && <Button onClick={onAdd}>添加资源</Button>} />
+          ) : hasFilters ? (
             <EmptyState
+              illustration={keyword ? "search-empty" : undefined}
               title="没有符合条件的资源"
               description="试着放宽筛选条件，或清除全部条件重新查看。"
               action={
@@ -226,7 +238,6 @@ export default function ResourcesPage({
             />
           ) : (
             <EmptyState
-              seal
               title="还没有资源"
               description="点右上角的加号，添加第一条资源。"
             />
@@ -296,3 +307,4 @@ function ActiveChip({ children, onRemove }: { children: ReactNode; onRemove: () 
     </button>
   )
 }
+

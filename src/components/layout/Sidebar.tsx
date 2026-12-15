@@ -12,14 +12,12 @@ interface SidebarProps {
   currentPage: PageId
   onNavigate: (page: PageId) => void
   onAddResource: () => void
-  onSignOut: () => void
 }
 
 export default function Sidebar({
   currentPage,
   onNavigate,
   onAddResource,
-  onSignOut,
 }: SidebarProps) {
   const { userEmail } = useAuth()
   const { mode } = useResources()
@@ -91,33 +89,12 @@ export default function Sidebar({
               <Moon className="size-4" strokeWidth={1.8} />
             )}
           </button>
-          {userEmail && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              aria-label="退出登录"
-              title="退出登录"
-              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-fg"
-            >
-              <svg
-                className="size-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M15 17l5-5-5-5M20 12H9M12 19H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6" />
-              </svg>
-            </button>
-          )}
         </div>
 
         <button
           type="button"
           onClick={onAddResource}
-          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-primary text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-primary text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Plus className="size-4" strokeWidth={2.2} />
           添加资源
@@ -127,3 +104,4 @@ export default function Sidebar({
     </aside>
   )
 }
+

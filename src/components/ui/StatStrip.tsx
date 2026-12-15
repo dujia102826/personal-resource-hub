@@ -21,12 +21,13 @@ interface StatStripProps {
 export default function StatStrip({ items, className = '' }: StatStripProps) {
   return (
     <div
-      className={`grid grid-cols-4 divide-x divide-line rounded-[12px] border border-line bg-surface ${className}`}
+      data-prh-stats
+      className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${className}`}
     >
       {items.map((item) => {
         const content = (
           <>
-            <span className="block text-[18px] leading-6 font-semibold text-fg tabular-nums">
+            <span className="block text-[28px] leading-8 font-semibold text-fg tabular-nums">
               {item.value}
             </span>
             <span className="mt-0.5 block truncate text-[12px] leading-4 text-muted">
@@ -37,7 +38,7 @@ export default function StatStrip({ items, className = '' }: StatStripProps) {
 
         if (!item.onClick) {
           return (
-            <div key={item.key} className="px-2 py-2.5 text-center">
+            <div key={item.key} className="prh-card px-4 py-3">
               {content}
             </div>
           )
@@ -49,12 +50,12 @@ export default function StatStrip({ items, className = '' }: StatStripProps) {
             type="button"
             onClick={item.onClick}
             aria-label={item.actionLabel ?? item.label}
-            className="group flex min-h-14 flex-col items-center justify-center rounded-[10px] px-2 py-2.5 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+            className="prh-card group relative flex min-h-20 flex-col items-start justify-center px-4 py-3 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
             {content}
             <ArrowRight
               aria-hidden="true"
-              className="mt-0.5 size-3 text-muted opacity-0 transition-opacity group-hover:opacity-100"
+              className="absolute top-3 right-3 size-4 text-accent"
               strokeWidth={1.8}
             />
           </button>

@@ -18,6 +18,7 @@ import type { Category, Resource, Tag } from '../types/resource'
 
 interface CategoriesPageProps {
   categories: Category[]
+  initialTab?: TabKey
   resources: Resource[]
   onOpenCategory: (categoryId: string) => void
   onNewCategory: () => void
@@ -42,6 +43,7 @@ type MenuTarget = { kind: TabKey; id: string } | null
  */
 export default function CategoriesPage({
   categories,
+  initialTab = 'categories',
   resources,
   onOpenCategory,
   onNewCategory,
@@ -55,7 +57,7 @@ export default function CategoriesPage({
   onRenameTag,
   onDeleteTag,
 }: CategoriesPageProps) {
-  const [tab, setTab] = useState<TabKey>('categories')
+  const [tab, setTab] = useState<TabKey>(initialTab)
   const [tagQuery, setTagQuery] = useState('')
   const [menu, setMenu] = useState<MenuTarget>(null)
   const menuRootRef = useRef<HTMLDivElement | null>(null)
@@ -239,9 +241,10 @@ export default function CategoriesPage({
               </div>
             )}
 
-            {uncategorized > 0 && (
-              <p className="mt-2 px-1 text-[12px] text-muted">另有 {uncategorized} 条资源未分类。</p>
-            )}
+            <button type="button" onClick={() => onOpenCategory('uncategorized')}
+              className="prh-card mt-3 flex min-h-12 w-full items-center justify-between px-4 text-sm text-fg hover:bg-surface-muted">
+              <span>未分类</span><span className="tabular-nums text-muted">{uncategorized} 条资源</span>
+            </button>
           </>
         ) : (
           <>

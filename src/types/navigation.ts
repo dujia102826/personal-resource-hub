@@ -6,5 +6,5 @@ export type PageId =
   | 'settings'
 
 export type Route =
-  | { page: PageId; categoryId?: string }
+  | { page: PageId; categoryId?: string; categoryTab?: 'categories' | 'tags' }
   | { page: 'detail'; resourceId: string }

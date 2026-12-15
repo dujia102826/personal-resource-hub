@@ -64,7 +64,7 @@ export default function UpdateToast() {
             type="button"
             onClick={() => void applyUpdate()}
             disabled={busy || applying}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] bg-primary px-3 text-[13px] font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] bg-primary px-3 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {applying ? '正在更新…' : '立即更新'}
           </button>
